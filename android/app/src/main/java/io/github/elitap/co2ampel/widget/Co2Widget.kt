@@ -64,7 +64,10 @@ fun levelShortText(level: Level): Int = when (level) {
     Level.UNKNOWN -> R.string.level_unknown_short
 }
 
-/** Gemeinsame Basis: klein = Ampelpunkt + Wert; mittel = zusätzlich Zone und Uhrzeit. */
+/**
+ * Gemeinsame Basis: klein = Ampelpunkt, Wert, "Zone · Messzeit"; mittel = Ampelpunkt, Wert mit Einheit,
+ * Zonenname und Messzeit. Die Ampelstufe steht nur in der Bedienungshilfe (der Punkt zeigt sie bereits).
+ */
 abstract class Co2WidgetBase(private val medium: Boolean) : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
@@ -95,29 +98,38 @@ private fun WidgetContent(model: WidgetModel, medium: Boolean) {
         .clickable(actionStartActivity<MainActivity>())
         .semantics { contentDescription = description }
 
+    val time = model.dataTime?.let { formatClock(it, ZoneId.systemDefault()) } ?: "–"
+    val stale = context.getString(R.string.stale_short)
     if (!medium) {
         Column(modifier = root, horizontalAlignment = Alignment.CenterHorizontally,
             verticalAlignment = Alignment.CenterVertically) {
             Image(ImageProvider(dotDrawable(model.level)), contentDescription = null, modifier = GlanceModifier.size(22.dp))
-            Text(valueText, style = TextStyle(color = textPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold))
+            Text(valueText, style = TextStyle(color = textPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold))
             Text(
-                if (model.outdated) context.getString(R.string.stale_short) else levelText,
+                if (model.outdated) "${model.zone} · $stale" else "${model.zone} · $time",
                 style = TextStyle(color = textSecondary, fontSize = 11.sp),
+                maxLines = 1,
             )
         }
     } else {
+        val language = context.resources.configuration.locales[0].language
+        val name = model.zoneInfo?.displayName(language) ?: model.zone
         Row(modifier = root, verticalAlignment = Alignment.CenterVertically) {
             Image(ImageProvider(dotDrawable(model.level)), contentDescription = null, modifier = GlanceModifier.size(40.dp))
             Spacer(GlanceModifier.width(12.dp))
             Column {
-                Text("$valueText g", style = TextStyle(color = textPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold))
-                Text(levelText, style = TextStyle(color = textSecondary, fontSize = 13.sp))
-                val time = model.dataTime?.let { formatClock(it, ZoneId.systemDefault()) } ?: "–"
-                Text("${model.zone} · $time", style = TextStyle(color = textSecondary, fontSize = 13.sp))
-                if (model.outdated) {
-                    Text(context.getString(R.string.stale_short),
-                        style = TextStyle(color = textSecondary, fontSize = 12.sp, fontWeight = FontWeight.Bold))
-                }
+                Text("$valueText ${context.getString(R.string.unit_short)}",
+                    style = TextStyle(color = textPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+                Text(name, style = TextStyle(color = textSecondary, fontSize = 13.sp), maxLines = 1)
+                Text(
+                    context.getString(R.string.widget_measured, time) + if (model.outdated) " · $stale" else "",
+                    style = TextStyle(
+                        color = textSecondary,
+                        fontSize = 13.sp,
+                        fontWeight = if (model.outdated) FontWeight.Bold else FontWeight.Normal,
+                    ),
+                    maxLines = 1,
+                )
             }
         }
     }

@@ -14,9 +14,21 @@
 
     <string name="consumption">Consumption</string>
     <string name="production">Production</string>
-    <string name="consumption_explained">Consumption intensity: mix including imports (flow tracing)</string>
-    <string name="production_explained">Production intensity: domestic generation only</string>
+    <string name="consumption_short">incl. imports</string>
+    <string name="production_short">domestic generation only</string>
+    <string name="unit_short">g/kWh</string>
     <string name="value_missing">–</string>
+    <string name="label_zone">Country</string>
+    <string name="measured_at">Measured %1$s (%2$s) · Quality: %3$s</string>
+    <string name="quality_measured">measured</string>
+    <string name="quality_forecast">forecast</string>
+    <string name="quality_stale">outdated</string>
+    <string name="quality_estimated">estimated</string>
+    <string name="quality_unknown">unknown</string>
+    <string name="all_zones">All countries</string>
+    <string name="col_zone">Country</string>
+    <string name="col_time">Measured</string>
+    <string name="widget_measured">Measured %1$s</string>
 
     <string name="age_just_now">just now</string>
     <plurals name="age_minutes">
@@ -31,7 +43,6 @@
         <item quantity="one">%d day ago</item>
         <item quantity="other">%d days ago</item>
     </plurals>
-    <string name="data_time">Data from %1$s (%2$s)</string>
 
     <string name="hint_forecast">Partly based on forecasts.</string>
     <string name="hint_stale">Data is outdated – last known value is shown.</string>
@@ -43,8 +54,9 @@
 
     <string name="history_title">Last 48 hours</string>
     <string name="history_empty">No history available.</string>
-    <string name="history_axis">%1$s – %2$s</string>
     <string name="chart_description">Chart of the consumption intensity over the last 48 hours, from %1$d to %2$d gCO₂eq/kWh.</string>
+    <string name="chart_point">%1$s · %2$d g/kWh</string>
+    <string name="chart_hint">Touch and hold or drag across the chart to see time and value.</string>
 
     <string name="action_zone">Change zone</string>
     <string name="action_info">Methodology and sources</string>

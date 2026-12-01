@@ -14,9 +14,21 @@
 
     <string name="consumption">Verbrauch</string>
     <string name="production">Produktion</string>
-    <string name="consumption_explained">Verbrauchsintensität: Mix inklusive Importe (Flow-Tracing)</string>
-    <string name="production_explained">Produktionsintensität: nur inländische Erzeugung</string>
+    <string name="consumption_short">inkl. Importe</string>
+    <string name="production_short">nur Inlandserzeugung</string>
+    <string name="unit_short">g/kWh</string>
     <string name="value_missing">–</string>
+    <string name="label_zone">Land</string>
+    <string name="measured_at">Messzeit %1$s (%2$s) · Qualität: %3$s</string>
+    <string name="quality_measured">gemessen</string>
+    <string name="quality_forecast">Prognose</string>
+    <string name="quality_stale">veraltet</string>
+    <string name="quality_estimated">geschätzt</string>
+    <string name="quality_unknown">unbekannt</string>
+    <string name="all_zones">Alle Länder</string>
+    <string name="col_zone">Land</string>
+    <string name="col_time">Messzeit</string>
+    <string name="widget_measured">Messzeit %1$s</string>
 
     <string name="age_just_now">gerade eben</string>
     <plurals name="age_minutes">
@@ -31,7 +43,6 @@
         <item quantity="one">vor %d Tag</item>
         <item quantity="other">vor %d Tagen</item>
     </plurals>
-    <string name="data_time">Daten von %1$s (%2$s)</string>
 
     <string name="hint_forecast">Teilweise auf Prognosen gestützt.</string>
     <string name="hint_stale">Daten veraltet – letzter bekannter Wert wird angezeigt.</string>
@@ -43,8 +54,9 @@
 
     <string name="history_title">Letzte 48 Stunden</string>
     <string name="history_empty">Kein Verlauf verfügbar.</string>
-    <string name="history_axis">%1$s – %2$s</string>
     <string name="chart_description">Diagramm der Verbrauchsintensität der letzten 48 Stunden, von %1$d bis %2$d gCO₂eq/kWh.</string>
+    <string name="chart_point">%1$s · %2$d g/kWh</string>
+    <string name="chart_hint">Finger auf das Diagramm halten oder darüber ziehen, um Zeit und Wert zu sehen.</string>
 
     <string name="action_zone">Zone wechseln</string>
     <string name="action_info">Methodik und Quellen</string>

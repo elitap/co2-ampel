@@ -53,6 +53,7 @@ private fun AppRoot(viewModel: MainViewModel) {
                 viewModel.loadZones()
                 screen = Screen.ZONES
             },
+            onSelectZone = viewModel::selectZone,
             onInfo = { screen = Screen.INFO },
             onRefresh = {
                 now = Instant.now()

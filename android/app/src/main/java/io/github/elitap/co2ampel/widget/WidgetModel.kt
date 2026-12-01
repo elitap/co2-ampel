@@ -2,6 +2,7 @@ package io.github.elitap.co2ampel.widget
 
 import io.github.elitap.co2ampel.domain.Level
 import io.github.elitap.co2ampel.domain.Snapshot
+import io.github.elitap.co2ampel.domain.Zone
 import io.github.elitap.co2ampel.domain.formatValue
 import io.github.elitap.co2ampel.domain.isOutdated
 import io.github.elitap.co2ampel.domain.levelFor
@@ -16,6 +17,7 @@ data class WidgetModel(
     val dataTime: Instant?,
     val outdated: Boolean,
     val hasData: Boolean,
+    val zoneInfo: Zone? = null,
 )
 
 /** Ein Abruf, der länger als das zurückliegt, gilt als gescheitert (kein Netz) -> "veraltet". */
@@ -32,5 +34,6 @@ fun widgetModel(snapshot: Snapshot?, fetchedAt: Instant?, zone: String, now: Ins
         dataTime = reading?.timestamp,
         outdated = snapshot != null && (isOutdated(reading, now) || fetchTooOld),
         hasData = value != null,
+        zoneInfo = reading?.zone,
     )
 }
