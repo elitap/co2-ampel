@@ -72,9 +72,10 @@ jobs:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
-  # Ersatz-Taktgeber: GitHub hat die geplanten Läufe (cron) für dieses Repo anfangs nicht gestartet.
-  # Solange in den letzten 40 min kein "schedule"-Lauf stattfand, plant dieser Job den nächsten Lauf
-  # selbst ein (workflow_dispatch über GITHUB_TOKEN ist dafür erlaubt). Funktioniert cron, endet die Kette.
+  # Ersatz-Taktgeber: GitHub startet die geplanten Läufe (cron) für dieses Repo nur sporadisch (alle paar Stunden).
+  # Dieser Job plant den nächsten Lauf selbst ein (workflow_dispatch über GITHUB_TOKEN ist dafür erlaubt).
+  # Die Kette endet nur, wenn cron zuverlässig läuft: mindestens 3 "schedule"-Läufe in der letzten Stunde.
+  # (Vorher reichte ein einzelner sporadischer cron-Lauf, und die Kette riss ab.)
   next:
     needs: [compute, deploy]
     if: always()
@@ -90,11 +91,11 @@ jobs:
         run: |
           set -euo pipefail
           : # kein Zeitfenster
-          since=$(date -u -d '40 minutes ago' +%Y-%m-%dT%H:%M:%SZ)
-          # eigenen Lauf ausnehmen: ein einzelner sporadischer cron-Lauf darf die Kette nicht beenden
-          sched=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$WF" --event schedule --limit 5 --json databaseId,createdAt \
-            --jq "[.[] | select(.databaseId != $GITHUB_RUN_ID)][0].createdAt // \"\"")
-          if [ -n "$sched" ] && [[ "$sched" > "$since" ]]; then echo "cron aktiv ($sched) – keine Kette"; exit 0; fi
+          since=$(date -u -d '60 minutes ago' +%Y-%m-%dT%H:%M:%SZ)
+          n=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$WF" --event schedule --limit 10 --json createdAt \
+            --jq "[.[] | select(.createdAt > \"$since\")] | length")
+          if [ "$n" -ge 3 ]; then echo "cron zuverlässig ($n Läufe in 60 min) – keine Kette"; exit 0; fi
+          echo "cron: $n Läufe in 60 min – Kette läuft weiter"
           started=$(gh run view "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --json createdAt --jq .createdAt)
           wait=$(( $(date -u -d "$started" +%s) + 900 - $(date -u +%s) ))
           if [ "$wait" -gt 0 ]; then echo "warte $wait s"; sleep "$wait"; fi

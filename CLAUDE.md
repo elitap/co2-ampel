@@ -81,8 +81,9 @@ python -m co2ampel run --out ../public --previous-url https://elitap.github.io/c
   - compileSdk 37.2 nötig (`compileSdk { version = release(37) { minorApiLevel = 2 } }`)
   - Unit-Tests gibt es nur für debug (`testDebugUnitTest`)
 - **Glance:** `actionStartActivity<T>()` kommt aus `androidx.glance.action`, nicht aus `glance.appwidget.action`.
-- **GitHub-Cron** hat anfangs nicht ausgelöst. compute und em-validation haben deshalb einen `next`-Job, der den
-  nächsten Lauf per `workflow_dispatch` einplant, solange kein `schedule`-Lauf in den letzten 40 min existiert.
+- **GitHub-Cron** löst für dieses Repo nur sporadisch aus (alle paar Stunden). compute und em-validation haben
+  deshalb einen `next`-Job, der den nächsten Lauf per `workflow_dispatch` einplant. Bei compute endet die Kette
+  nur, wenn es mindestens 3 `schedule`-Läufe in 60 min gab. Ein einzelner cron-Lauf hat die Kette am 01.12. beendet.
 - **Windows-Entwicklung:** `.gitattributes` erzwingt LF. `gradlew` braucht das Ausführungsbit (`git update-index --chmod=+x`).
 
 ## Offene Punkte
