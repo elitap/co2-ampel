@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import random
+import threading
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -13,7 +14,6 @@ import requests
 log = logging.getLogger(__name__)
 
 USER_AGENT = "co2-ampel/1.0 (+https://github.com/elitap/co2-ampel)"
-RETRY_STATUS = {429, 500, 502, 503, 504}
 
 
 class Budget:
@@ -49,10 +49,16 @@ class HttpClient:
         self.max_attempts = max_attempts
         self.backoff_base = backoff_base
         self.max_wait = max_wait
-        self.session = session or requests.Session()
+        if session is None:
+            session = requests.Session()
+            adapter = requests.adapters.HTTPAdapter(pool_maxsize=32)  # parallele Anfragen (ENTSO-E)
+            session.mount("https://", adapter)
+            session.mount("http://", adapter)
+        self.session = session
         self.session.headers["User-Agent"] = USER_AGENT
         self._sleep: Callable[[float], None] = time.sleep if sleep is None else sleep
         self.request_count = 0
+        self._lock = threading.Lock()  # get() darf aus mehreren Threads aufgerufen werden
 
     def get(
         self,
@@ -72,14 +78,15 @@ class HttpClient:
                 return None
             wait: float
             try:
-                self.request_count += 1
+                with self._lock:
+                    self.request_count += 1
                 resp = self.session.get(url, params=params, timeout=self.timeout)
             except requests.RequestException as exc:
                 log.warning("Versuch %d/%d für %s fehlgeschlagen: %s", attempt, self.max_attempts, shown,
                             type(exc).__name__)
                 wait = self.backoff_base ** attempt + random.uniform(0, 1)  # noqa: S311
             else:
-                if resp.status_code not in RETRY_STATUS:
+                if resp.status_code != 429 and resp.status_code < 500:  # alle 5xx wiederholen (ENTSO-E: 599)
                     return HttpResult(resp.status_code, resp.content)
                 retry_after = resp.headers.get("Retry-After", "")
                 if retry_after.isdigit():

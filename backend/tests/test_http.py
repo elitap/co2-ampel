@@ -52,6 +52,12 @@ def test_404_is_not_retried() -> None:
     assert res is not None and res.status == 404 and s.n == 1
 
 
+def test_nonstandard_5xx_is_retried() -> None:
+    s = FakeSession([FakeResponse(599), FakeResponse(200)])  # ENTSO-E liefert gelegentlich 599
+    res = HttpClient(session=s, sleep=lambda _: None).get("https://x")
+    assert res is not None and res.status == 200 and s.n == 2
+
+
 def test_budget_stops_long_waits() -> None:
     s = FakeSession([FakeResponse(429, {"Retry-After": "600"}), FakeResponse(200)])
     res = HttpClient(session=s, sleep=lambda _: None).get("https://x", budget=Budget(5))

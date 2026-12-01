@@ -14,7 +14,7 @@ from typing import Any
 
 from .bidding import aggregate_countries, apply_split, fetch_split
 from .cache import CacheEntry, EcCache
-from .config import Config, SplitCountry
+from .config import Config, SplitCountry, Zone
 from .gapfill import Assembler, SourceData
 from .http import Budget, HttpClient
 from .models import Quality, Series, ZoneResult
@@ -222,22 +222,18 @@ def fill_from_entsoe(cfg: Config, data: SourceData, now: datetime, token: str,
     def gen_map(doc: en.GenerationDoc) -> dict[str, Series]:
         return en.canonical_generation(doc, cfg.mapping_entsoe)
 
-    for z in cfg.zones:
-        if z.code in skip:  # in Gebotszonen aufgeteilt, Daten stammen bereits aus ENTSO-E
-            continue
+    def zone_job(z: Zone) -> bool:
+        """Läuft in einem Thread; schreibt nur die Schlüssel der eigenen Zone."""
+        used = False
         last = _latest(data.ec_gen.get(z.code))
-        if last is not None and last >= gap_before:
-            continue
-        if budget.exhausted():
-            break
         try:
             body = client.actual_generation(z.entsoe, start, now, budget)
             if body:
                 data.en_gen[z.code] = gen_map(en.parse_generation(body, step))
-                used = used or bool(data.en_gen[z.code])
+                used = bool(data.en_gen[z.code])
             last_en = max((t for t in (_latest(data.en_gen.get(z.code)), last) if t is not None), default=None)
             if last_en is not None and last_en >= forecast_before:
-                continue
+                return used
             body = client.wind_solar_forecast(z.entsoe, start, end, budget)
             if body:
                 data.en_forecast_ws[z.code] = gen_map(en.parse_generation(body, step))
@@ -250,6 +246,11 @@ def fill_from_entsoe(cfg: Config, data: SourceData, now: datetime, token: str,
                     used = True
         except en.EntsoeParseError as exc:
             log.error("ENTSO-E %s: %s", z.code, exc)
+        return used
+
+    gaps = [z for z in cfg.zones if z.code not in skip  # aufgeteilt: Daten stammen bereits aus ENTSO-E
+            and ((last := _latest(data.ec_gen.get(z.code))) is None or last < gap_before)]
+    used = any(en.parallel(zone_job, gaps))
 
     eic = {z.code: z.entsoe for z in cfg.zones}
     pairs: set[tuple[str, str]] = set()
@@ -257,29 +258,27 @@ def fill_from_entsoe(cfg: Config, data: SourceData, now: datetime, token: str,
         for other in neigh:
             if other in eic:
                 pairs.add(tuple(sorted((zone, other))))  # type: ignore[arg-type]
-    for a, b in sorted(pairs):
+
+    def stale_pair(p: tuple[str, str]) -> bool:
+        a, b = p
         latest_ec = max(
             [max(s) for s in (data.ec_flows.get(a, {}).get(b, {}), data.ec_flows.get(b, {}).get(a, {})) if s],
             default=None,
         )
-        if latest_ec is not None and latest_ec >= gap_before:
-            continue
-        if budget.exhausted():
-            break
+        return latest_ec is None or latest_ec < gap_before
+
+    def flow_job(p: tuple[str, str]) -> Series:
         try:
-            net: Series = {}
-            for src, dst, sign in ((a, b, 1.0), (b, a, -1.0)):
-                body = client.physical_flow(eic[src], eic[dst], start, now, budget)
-                if not body:
-                    continue
-                for s in en.parse_flows(body, step).values():
-                    for t, v in s.items():
-                        net[t] = net.get(t, 0.0) + sign * v
-            if net:
-                data.en_flows[(a, b)] = net
-                used = True
+            return client.net_flow(eic[p[0]], eic[p[1]], start, now, step, budget)
         except en.EntsoeParseError as exc:
-            log.error("ENTSO-E Fluss %s-%s: %s", a, b, exc)
+            log.error("ENTSO-E Fluss %s-%s: %s", *p, exc)
+            return {}
+
+    stale = [p for p in sorted(pairs) if stale_pair(p)]
+    for p, net in zip(stale, en.parallel(flow_job, stale), strict=True):
+        if net:
+            data.en_flows[p] = net
+            used = True
     log.info("ENTSO-E: %d Anfragen, genutzt=%s", client.http.request_count, used)
     return used
 
@@ -352,15 +351,32 @@ def run(cfg: Config, out_dir: Path, previous: PreviousState, now: datetime | Non
     now = floor_step(now or datetime.now(UTC), step)
     cache = EcCache.from_json((previous.cache or {}).get("energy_charts"), step)
     bootstrap = not any(cache.entries.get("public_power", {}).values())
+    # Gebotszonen (ENTSO-E) parallel zum Energy-Charts-Abruf; beide warten überwiegend auf die Server.
+    split: dict[str, SplitCountry] = {}
+    split_data = SourceData()
+    split_thread: threading.Thread | None = None
+    if entsoe_token and cfg.bidding:
+        def split_worker() -> None:
+            try:
+                split.update(fetch_split(cfg, split_data, now, entsoe_token, http_factory()))
+            except Exception:  # Gebotszonen sind optional; der Lauf geht mit Ländern weiter
+                log.exception("Gebotszonen: Abruf fehlgeschlagen")
+                split_data.en_gen.clear()
+                split_data.en_flows.clear()
+
+        split_thread = threading.Thread(target=split_worker, daemon=True)
+        split_thread.start()
+    else:
+        log.info("ENTSOE_API_TOKEN nicht gesetzt: nur Energy-Charts")
     stats: dict[str, int] = {}
     if fetch:
         stats = fetch_energy_charts(cfg, cache, now, bootstrap, http_factory)
     data = source_data_from_cache(cfg, cache)
-    entsoe_used = False
-    split: dict[str, SplitCountry] = {}
-    if entsoe_token and cfg.bidding:
-        split = fetch_split(cfg, data, now, entsoe_token, http_factory())
-        entsoe_used = bool(split)
+    if split_thread is not None:
+        split_thread.join()
+        data.en_gen.update(split_data.en_gen)
+        data.en_flows.update(split_data.en_flows)
+    entsoe_used = bool(split)
     run_zones = apply_split(cfg, data, split)
     if entsoe_token:
         entsoe_used = fill_from_entsoe(cfg, data, now, entsoe_token, http_factory(), frozenset(split)) or entsoe_used
@@ -374,8 +390,6 @@ def run(cfg: Config, out_dir: Path, previous: PreviousState, now: datetime | Non
                 target.setdefault(k, {}).update(s)
             apg_used = True
         log.info("APG: %d Technologien, genutzt=%s", len(apg_gen), apg_used)
-    else:
-        log.info("ENTSOE_API_TOKEN nicht gesetzt: nur Energy-Charts")
 
     # Ausgabezonen: Länder, mit Token zusätzlich alle Gebotszonen (auch wenn gerade nicht aufgeteilt)
     catalog = cfg.zone_codes + ([z.code for z in cfg.sub_zones] if entsoe_token else [])

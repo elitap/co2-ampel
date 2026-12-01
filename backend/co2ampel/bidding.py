@@ -2,7 +2,8 @@
 
 Ablauf je Lauf:
 1. fetch_split: A75 je Gebotszone. Ein Land wird nur aufgeteilt, wenn alle seine Gebotszonen
-   aktuelle Ist-Werte (<= max_stale_hours) haben. Danach A11 für alle Grenzen der aufgeteilten Länder.
+   aktuelle Ist-Werte (<= max_stale_hours) und alle inneren Grenzen A11-Daten haben. Danach A11 für die
+   äußeren Grenzen der aufgeteilten Länder. Läuft parallel zum Energy-Charts-Abruf.
 2. apply_split: Land durch Gebotszonen ersetzen. Energy-Charts-Länderflüsse werden einer Gebotszonen-
    Grenze zugeordnet, wenn die Länder-Grenze aus genau einer Gebotszonen-Grenze besteht (z. B. NO-DE nur
    über NO2); sonst stammen die Flüsse aus A11.
@@ -13,9 +14,9 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
-from .config import Config, SplitCountry
+from .config import Config, SplitCountry, Zone
 from .gapfill import SourceData
 from .http import Budget, HttpClient
 from .models import Quality, Series, ZoneResult
@@ -54,47 +55,63 @@ def _eic(code: str, cfg: Config) -> str | None:
 
 def fetch_split(cfg: Config, data: SourceData, now: datetime, token: str,
                 http: HttpClient | None = None) -> dict[str, SplitCountry]:
+    """Alle Anfragen laufen parallel (ENTSO-E antwortet oft erst nach 20–40 s)."""
     client = en.EntsoeClient(token, http or HttpClient(), cfg.entsoe_base_url)
     budget = Budget(cfg.entsoe_split_budget_seconds)
     step = timedelta(minutes=cfg.step_minutes)
     start = now - timedelta(hours=cfg.fetch_window_hours)
     fresh = now - timedelta(hours=cfg.max_stale_hours)
+
+    def a75(z: Zone) -> dict[str, Series]:
+        body = client.actual_generation(z.entsoe, start, now, budget)
+        try:
+            return en.canonical_generation(en.parse_generation(body, step), cfg.mapping_entsoe) if body else {}
+        except en.EntsoeParseError as exc:
+            log.error("ENTSO-E A75 %s: %s", z.code, exc)
+            return {}
+
+    def a11(edge: Edge) -> Series:
+        ea, eb = _eic(edge[0], cfg), _eic(edge[1], cfg)
+        if ea is None or eb is None:
+            return {}
+        try:
+            return client.net_flow(ea, eb, start, now, step, budget)
+        except en.EntsoeParseError as exc:
+            log.error("ENTSO-E A11 %s-%s: %s", *edge, exc)
+            return {}
+
+    # 1. A75 je Gebotszone; ein Land nur aufteilen, wenn alle Gebotszonen aktuelle Werte haben
+    zones = cfg.sub_zones
+    gens = dict(zip((z.code for z in zones), en.parallel(a75, zones), strict=True))
     split: dict[str, SplitCountry] = {}
     for s in cfg.bidding:
-        gens: dict[str, dict[str, Series]] = {}
-        for z in s.zones:
-            body = client.actual_generation(z.entsoe, start, now, budget)
-            try:
-                gen = en.canonical_generation(en.parse_generation(body, step), cfg.mapping_entsoe) if body else {}
-            except en.EntsoeParseError as exc:
-                log.error("ENTSO-E A75 %s: %s", z.code, exc)
-                gen = {}
-            latest = max((max(v) for v in gen.values() if v), default=None)
-            if latest is None or latest < fresh:
-                log.info("Gebotszonen %s: %s ohne aktuelle A75-Daten -> Land bleibt ein Knoten", s.country, z.code)
-                break
-            gens[z.code] = gen
+        stale = [z for z in s.codes
+                 if max((max(v) for v in gens[z].values() if v), default=datetime.min.replace(tzinfo=UTC)) < fresh]
+        if stale:
+            log.info("Gebotszonen %s: %s ohne aktuelle A75-Daten -> Land bleibt ein Knoten", s.country,
+                     ", ".join(stale))
         else:
-            data.en_gen.update(gens)
             split[s.country] = s
-    for a, b in sorted(split_edges(cfg, split)):
-        ea, eb = _eic(a, cfg), _eic(b, cfg)
-        if ea is None or eb is None or budget.exhausted():
-            continue
-        net: Series = {}
-        try:
-            for src, dst, sign in ((ea, eb, 1.0), (eb, ea, -1.0)):
-                body = client.physical_flow(src, dst, start, now, budget)
-                for s_ in (en.parse_flows(body, step).values() if body else ()):
-                    for t, v in s_.items():
-                        net[t] = net.get(t, 0.0) + sign * v
-        except en.EntsoeParseError as exc:
-            log.error("ENTSO-E A11 %s-%s: %s", a, b, exc)
-            continue
-        if net:
-            data.en_flows[(a, b)] = net
-    log.info("Gebotszonen: aufgeteilt %s, %d ENTSO-E-Anfragen", sorted(split) or "keine",
-             client.http.request_count)
+
+    # 2. Innere Grenzen (A11) sind Pflicht: ohne sie wären die Gebotszonen im Tracing voneinander getrennt
+    internal = sorted({(a, b) if a < b else (b, a) for s in split.values() for a, b in s.internal})
+    flows = dict(zip(internal, en.parallel(a11, internal), strict=True))
+    for c, s in list(split.items()):
+        missing = [f"{a}-{b}" for a, b in s.internal if not flows.get((a, b) if a < b else (b, a))]
+        if missing:
+            log.warning("Gebotszonen %s: keine A11-Daten für %s -> Land bleibt ein Knoten", c, ", ".join(missing))
+            del split[c]
+
+    # 3. Äußere Grenzen der endgültig aufgeteilten Länder (fehlende ersetzt ggf. Energy-Charts)
+    edges = sorted(split_edges(cfg, split) - set(flows))
+    flows.update(zip(edges, en.parallel(a11, edges), strict=True))
+    for s in split.values():
+        data.en_gen.update({z: gens[z] for z in s.codes})
+    wanted = split_edges(cfg, split)
+    data.en_flows.update({e: f for e, f in flows.items() if f and e in wanted})
+    log.info("Gebotszonen: aufgeteilt %s, %d ENTSO-E-Anfragen, %d/%d Grenzen mit A11-Daten",
+             sorted(split) or "keine", client.http.request_count,
+             sum(1 for e in wanted if flows.get(e)), len(wanted))
     return split
 
 

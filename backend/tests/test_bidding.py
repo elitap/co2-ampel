@@ -120,9 +120,10 @@ ACK = (Path(__file__).parent / "fixtures" / "entsoe" / "acknowledgement_no_data.
 
 
 class FakeHttp:
-    def __init__(self) -> None:
+    def __init__(self, internal_flows: bool = True) -> None:
         self.request_count = 0
         self.calls: list[tuple[str, dict[str, str]]] = []
+        self.internal_flows = internal_flows
 
     def get(self, url: str, params: Mapping[str, str] | None = None, budget: Budget | None = None,
             log_url: str | None = None) -> HttpResult | None:
@@ -137,7 +138,8 @@ class FakeHttp:
             return HttpResult(200, gl_doc({"B04": 8000, "B11": 4000}, start, n))  # Gas + Wasser
         if p.get("documentType") == "A75" and p.get("in_Domain") == CSUD:
             return HttpResult(200, gl_doc({"B16": 1000, "B05": 1000}, start, n))  # Solar + Steinkohle
-        if p.get("documentType") == "A11" and {p.get("out_Domain"), p.get("in_Domain")} == {NORD, CSUD}:
+        if (self.internal_flows and p.get("documentType") == "A11"
+                and {p.get("out_Domain"), p.get("in_Domain")} == {NORD, CSUD}):
             v = 500.0 if p.get("out_Domain") == NORD else 0.0  # 500 MW von NORD nach CSUD
             return HttpResult(200, pub_doc(p["out_Domain"], p["in_Domain"], v, start, n))
         return HttpResult(200, ACK)
@@ -176,6 +178,19 @@ def test_end_to_end_with_bidding_zones(tmp_path: Path) -> None:
     a75 = [p.get("in_Domain") for _, p in fake.calls if p.get("documentType") == "A75"]
     assert "10YIT-GRTN-----B" not in a75
     assert not res.missing
+
+
+def test_no_split_without_internal_flows(tmp_path: Path) -> None:
+    """Ohne A11 zwischen den Gebotszonen wären sie im Tracing getrennt -> Land bleibt ein Knoten."""
+    cfg = make_config(tmp_path)
+    fake = FakeHttp(internal_flows=False)
+    res = run(cfg, tmp_path / "public", PreviousState(), now=NOW, entsoe_token="tok", http_factory=lambda: fake)
+    entries = {e["zone"]: e for e in res.latest["zones"]}
+    assert entries["IT-NORD"]["quality"] == "unknown"
+    assert entries["IT"]["quality"] != "unknown"  # aus Energy-Charts
+    # äußere Grenzen werden dann gar nicht erst abgefragt
+    a11 = {(p.get("out_Domain"), p.get("in_Domain")) for _, p in fake.calls if p.get("documentType") == "A11"}
+    assert {(a, b) for a, b in a11 if NORD in (a, b) or CSUD in (a, b)} == {(NORD, CSUD), (CSUD, NORD)}
 
 
 def test_without_token_no_bidding_zones(tmp_path: Path) -> None:

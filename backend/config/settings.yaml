@@ -36,8 +36,9 @@ entsoe:
   base_url: https://web-api.tp.entsoe.eu/api
   budget_seconds: 240
   # Gebotszonen (bidding_zones.yaml): A75 je Gebotszone + A11 je Grenze, ca. 110 Anfragen pro Lauf
-  # (ENTSO-E erlaubt 400/min).
-  split_budget_seconds: 300
+  # (ENTSO-E erlaubt 400/min). ENTSO-E braucht oft 20–40 s pro Antwort, deshalb 16 Anfragen parallel;
+  # der Abruf läuft gleichzeitig mit Energy-Charts und verlängert den Lauf daher kaum.
+  split_budget_seconds: 480
   # ENTSO-E-Ist-Werte (A75/A11) abfragen, wenn die Energy-Charts-Daten einer Zone/Grenze älter sind als
   # (ENTSO-E ist oft ~1 h aktuell, Energy-Charts 2–4 h). Prognosen (A69/A71) erst ab max_stale_hours.
   fill_if_older_than_hours: 1

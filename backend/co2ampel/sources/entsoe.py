@@ -14,9 +14,11 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from typing import TypeVar
 from xml.etree.ElementTree import Element  # nur Typen; Parsing über defusedxml
 
 from defusedxml import DefusedXmlException
@@ -245,3 +247,31 @@ class EntsoeClient:
                       budget: Budget | None = None) -> bytes | None:
         return self._get({"documentType": "A11", "out_Domain": eic_from, "in_Domain": eic_to,
                           "periodStart": _fmt(start), "periodEnd": _fmt(end)}, budget)
+
+    def net_flow(self, eic_a: str, eic_b: str, start: datetime, end: datetime, step: timedelta,
+                 budget: Budget | None = None) -> Series:
+        """Netto-Fluss a -> b (MW) aus den beiden A11-Richtungen; leer, wenn keine Daten."""
+        net: Series = {}
+        for src, dst, sign in ((eic_a, eic_b, 1.0), (eic_b, eic_a, -1.0)):
+            body = self.physical_flow(src, dst, start, end, budget)
+            for s in (parse_flows(body, step).values() if body else ()):
+                for t, v in s.items():
+                    net[t] = net.get(t, 0.0) + sign * v
+        return net
+
+
+# ENTSO-E antwortet oft erst nach 20–40 s, erlaubt aber 400 Anfragen/min: Anfragen parallel stellen.
+PARALLEL_REQUESTS = 16
+
+
+_T = TypeVar("_T")
+_R = TypeVar("_R")
+
+
+def parallel(fn: Callable[[_T], _R], items: Iterable[_T]) -> list[_R]:
+    """fn für alle items in einem Thread-Pool ausführen (Reihenfolge bleibt erhalten)."""
+    todo = list(items)
+    if len(todo) <= 1:
+        return [fn(i) for i in todo]
+    with ThreadPoolExecutor(max_workers=PARALLEL_REQUESTS) as ex:
+        return list(ex.map(fn, todo))
