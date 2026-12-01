@@ -256,7 +256,8 @@ def fill_from_entsoe(cfg: Config, data: SourceData, now: datetime, token: str,
     pairs: set[tuple[str, str]] = set()
     for zone, neigh in data.ec_flows.items():
         for other in neigh:
-            if other in eic:
+            # Gebotszonen-Grenzen (nach apply_split) hat fetch_split bereits per A11 abgefragt
+            if zone in eic and other in eic:
                 pairs.add(tuple(sorted((zone, other))))  # type: ignore[arg-type]
 
     def stale_pair(p: tuple[str, str]) -> bool:

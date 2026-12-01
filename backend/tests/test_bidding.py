@@ -10,13 +10,13 @@ from pathlib import Path
 
 import pytest
 
-from co2ampel.bidding import aggregate_countries, apply_split, split_edges
+from co2ampel.bidding import aggregate_countries, apply_split, edge_parts, split_edges
 from co2ampel.config import DEFAULT_CONFIG_DIR, Config, load_config
 from co2ampel.gapfill import SourceData
 from co2ampel.http import Budget, HttpResult
 from co2ampel.models import Quality, ZoneResult
 from co2ampel.output import validate
-from co2ampel.pipeline import PreviousState, run
+from co2ampel.pipeline import PreviousState, fill_from_entsoe, run
 
 from .conftest import ts
 from .test_pipeline import EC_FILES, ZONES_YAML
@@ -38,6 +38,23 @@ def test_split_edges_resolve_unsplit_neighbours(cfg: Config) -> None:
     assert ("NO", "SE-SE3") in edges  # NO nicht aufgeteilt -> Land
     assert ("SE-SE1", "SE-SE2") in edges
     assert ("DE", "SE-SE4") in edges
+
+
+def test_edge_parts_keep_bidding_zone_of_unsplit_neighbour(cfg: Config) -> None:
+    se = {s.country: s for s in cfg.bidding if s.country == "SE"}
+    parts = edge_parts(cfg, se)
+    assert parts[("DK", "SE-SE3")] == [("DK-DK1", "SE-SE3")]  # A11 über DK1, nicht über den Länder-EIC
+    assert parts[("NO", "SE-SE2")] == [("NO-NO3", "SE-SE2"), ("NO-NO4", "SE-SE2")]
+
+
+def test_fill_from_entsoe_skips_bidding_zone_borders(cfg: Config) -> None:
+    """Regression: Gebotszonen in ec_flows (nach apply_split) dürfen keinen KeyError auslösen."""
+    old = {NOW - timedelta(hours=6): 100.0}
+    data = SourceData(ec_flows={"NO-NO2": {"DE": old}, "DE": {"NO-NO2": old, "AT": old}})
+    fake = FakeHttp()
+    fill_from_entsoe(cfg, data, NOW, "tok", fake, frozenset({"NO"}))  # type: ignore[arg-type]
+    a11 = [p for _, p in fake.calls if p.get("documentType") == "A11"]
+    assert a11 and all(cfg.zone("NO-NO2").entsoe not in p.values() for p in a11)
 
 
 def test_apply_split_remaps_single_link_flows(cfg: Config) -> None:

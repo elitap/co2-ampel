@@ -2,8 +2,8 @@
 
 Ablauf je Lauf:
 1. fetch_split: A75 je Gebotszone. Ein Land wird nur aufgeteilt, wenn alle seine Gebotszonen
-   aktuelle Ist-Werte (<= max_stale_hours) und alle inneren Grenzen A11-Daten haben. Danach A11 für die
-   äußeren Grenzen der aufgeteilten Länder. Läuft parallel zum Energy-Charts-Abruf.
+   aktuelle Ist-Werte (<= max_stale_hours) haben und über innere Grenzen mit A11-Daten verbunden sind.
+   Danach A11 für die äußeren Grenzen der aufgeteilten Länder. Läuft parallel zum Energy-Charts-Abruf.
 2. apply_split: Land durch Gebotszonen ersetzen. Energy-Charts-Länderflüsse werden einer Gebotszonen-
    Grenze zugeordnet, wenn die Länder-Grenze aus genau einer Gebotszonen-Grenze besteht (z. B. NO-DE nur
    über NO2); sonst stammen die Flüsse aus A11.
@@ -35,14 +35,41 @@ def _resolve(code: str, cfg: Config, split: Mapping[str, SplitCountry]) -> str:
     return code
 
 
-def split_edges(cfg: Config, split: Mapping[str, SplitCountry]) -> set[Edge]:
-    edges: set[Edge] = set()
+def _sorted(e: Edge) -> Edge:
+    return e if e[0] < e[1] else (e[1], e[0])
+
+
+def edge_parts(cfg: Config, split: Mapping[str, SplitCountry]) -> dict[Edge, list[Edge]]:
+    """Tracing-Grenze (sortiert) -> konfigurierte Gebotszonen-Grenzen, gleich orientiert.
+
+    Bei nicht aufgeteilten Nachbarn bleibt die Gebotszone erhalten (z. B. SE-SE3 -> DK über SE-SE3/DK-DK1),
+    denn ENTSO-E liefert A11 nur je Gebotszone, nicht für Länder mit mehreren Gebotszonen.
+    """
+    parts: dict[Edge, set[Edge]] = {}
     for s in split.values():
         for a, b in (*s.internal, *s.external):
             ra, rb = _resolve(a, cfg, split), _resolve(b, cfg, split)
-            if ra != rb:
-                edges.add((ra, rb) if ra < rb else (rb, ra))
-    return edges
+            if ra == rb:
+                continue
+            edge, part = ((ra, rb), (a, b)) if ra < rb else ((rb, ra), (b, a))
+            parts.setdefault(edge, set()).add(part)
+    return {e: sorted(p) for e, p in parts.items()}
+
+
+def split_edges(cfg: Config, split: Mapping[str, SplitCountry]) -> set[Edge]:
+    return set(edge_parts(cfg, split))
+
+
+def _connected(codes: list[str], edges: set[Edge]) -> bool:
+    seen, todo = {codes[0]}, [codes[0]]
+    while todo:
+        c = todo.pop()
+        for a, b in edges:
+            for x, y in ((a, b), (b, a)):
+                if x == c and y in codes and y not in seen:
+                    seen.add(y)
+                    todo.append(y)
+    return len(seen) == len(codes)
 
 
 def _eic(code: str, cfg: Config) -> str | None:
@@ -70,6 +97,8 @@ def fetch_split(cfg: Config, data: SourceData, now: datetime, token: str,
             log.error("ENTSO-E A75 %s: %s", z.code, exc)
             return {}
 
+    raw: dict[Edge, Series] = {}  # sortierte Gebotszonen-Grenze -> Netto-Fluss erste -> zweite Zone
+
     def a11(edge: Edge) -> Series:
         ea, eb = _eic(edge[0], cfg), _eic(edge[1], cfg)
         if ea is None or eb is None:
@@ -79,6 +108,10 @@ def fetch_split(cfg: Config, data: SourceData, now: datetime, token: str,
         except en.EntsoeParseError as exc:
             log.error("ENTSO-E A11 %s-%s: %s", *edge, exc)
             return {}
+
+    def fetch_raw(edges: set[Edge]) -> None:
+        todo = sorted(e for e in edges if e not in raw)
+        raw.update(zip(todo, en.parallel(a11, todo), strict=True))
 
     # 1. A75 je Gebotszone; ein Land nur aufteilen, wenn alle Gebotszonen aktuelle Werte haben
     zones = cfg.sub_zones
@@ -93,25 +126,36 @@ def fetch_split(cfg: Config, data: SourceData, now: datetime, token: str,
         else:
             split[s.country] = s
 
-    # 2. Innere Grenzen (A11) sind Pflicht: ohne sie wären die Gebotszonen im Tracing voneinander getrennt
-    internal = sorted({(a, b) if a < b else (b, a) for s in split.values() for a, b in s.internal})
-    flows = dict(zip(internal, en.parallel(a11, internal), strict=True))
+    # 2. Innere Grenzen (A11): Die Gebotszonen müssen über Grenzen mit Daten verbunden bleiben, sonst wären
+    #    sie im Tracing voneinander getrennt. Einzelne fehlende Grenzen (z. B. IT-CNOR/IT-SARD) gelten als 0 MW.
+    fetch_raw({_sorted(e) for s in split.values() for e in s.internal})
     for c, s in list(split.items()):
-        missing = [f"{a}-{b}" for a, b in s.internal if not flows.get((a, b) if a < b else (b, a))]
-        if missing:
+        ok = {_sorted(e) for e in s.internal if raw.get(_sorted(e))}
+        missing = [f"{a}/{b}" for a, b in s.internal if _sorted((a, b)) not in ok]
+        if not _connected(s.codes, ok):
             log.warning("Gebotszonen %s: keine A11-Daten für %s -> Land bleibt ein Knoten", c, ", ".join(missing))
             del split[c]
+        elif missing:
+            log.info("Gebotszonen %s: keine A11-Daten für %s, Fluss dort als 0 angenommen", c, ", ".join(missing))
 
     # 3. Äußere Grenzen der endgültig aufgeteilten Länder (fehlende ersetzt ggf. Energy-Charts)
-    edges = sorted(split_edges(cfg, split) - set(flows))
-    flows.update(zip(edges, en.parallel(a11, edges), strict=True))
+    parts = edge_parts(cfg, split)
+    fetch_raw({_sorted(p) for ps in parts.values() for p in ps})
     for s in split.values():
         data.en_gen.update({z: gens[z] for z in s.codes})
-    wanted = split_edges(cfg, split)
-    data.en_flows.update({e: f for e, f in flows.items() if f and e in wanted})
+    n_ok = 0
+    for edge, ps in parts.items():
+        if not all(raw.get(_sorted(p)) for p in ps):
+            continue  # unvollständig: lieber keine Daten als eine Teilsumme
+        net: Series = {}
+        for p in ps:
+            sign = 1.0 if p == _sorted(p) else -1.0
+            for t, v in raw[_sorted(p)].items():
+                net[t] = net.get(t, 0.0) + sign * v
+        data.en_flows[edge] = net
+        n_ok += 1
     log.info("Gebotszonen: aufgeteilt %s, %d ENTSO-E-Anfragen, %d/%d Grenzen mit A11-Daten",
-             sorted(split) or "keine", client.http.request_count,
-             sum(1 for e in wanted if flows.get(e)), len(wanted))
+             sorted(split) or "keine", client.http.request_count, n_ok, len(parts))
     return split
 
 
