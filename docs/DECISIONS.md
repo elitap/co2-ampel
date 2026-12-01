@@ -278,3 +278,32 @@ für Markttransparenzdaten gilt, ist unklar. Daher gilt:
   `attribution` APG automatisch.
 - Rechtlich unproblematische Alternative: dieselben Daten über ENTSO-E (F1). APG meldet sie dort nach
   VO (EU) 543/2013.
+### F3 – Nowcast (Backtest, noch nicht im Betrieb)
+`nowcast.py` schätzt die Erzeugung vom letzten Ist-Wert bis "jetzt". Den Backtest erzeugt
+`python -m co2ampel backtest-fetch` / `backtest`. Das Ergebnis steht in `docs/validation/nowcast.md`.
+Datenbasis: Energy-Charts 24.–30.11.2026, 34 Länder, 158 stündliche Stichzeitpunkte, Horizont 1–3 h.
+
+**Ergebnis** (mittlerer absoluter Fehler über alle Zonen, gCO2eq/kWh):
+
+| Horizont | Fortschreibung | Nowcast `prognose_korr` |
+|---|---:|---:|
+| 1 h | 13,3 | 12,4 (−7 %) |
+| 2 h | 22,4 | 19,5 (−13 %) |
+| 3 h | 29,9 | 24,7 (−17 %) |
+
+**Erkenntnisse**:
+- Die Wind/Solar-Prognose muss am letzten Ist-Wert korrigiert werden. Unkorrigiert (`prognose_roh`) ist sie
+  bei 1 h schlechter als einfaches Fortschreiben.
+- Fortgeschriebene Erzeugung plus Tracing (`persistenz`) ist gleich gut wie die fortgeschriebene Intensität.
+  Der Gewinn kommt allein aus Wind/Solar.
+- Deutlich besser wird es für CY, DE, ES, GR, IT, PL, HU. Schlechter für NL (Prognose passt nicht zu den
+  Ist-Daten, ungeklärt), BA, SI, AT.
+
+**Grenzen**:
+- Nur eine Novemberwoche mit wenig Solar. Im Sommer dürfte der Gewinn größer sein.
+- Alle Zonen enden im Backtest zum selben Zeitpunkt. In Wirklichkeit unterscheidet sich der Verzug je Zone.
+- Prognosen aus Energy-Charts statt ENTSO-E A69.
+
+**Stand (01.12.2026)**: Mit ENTSO-E-Token sind die meisten Zonen nur etwa 1 h alt. Dort bringt der Nowcast im
+Mittel weniger als 1 g/kWh. Er ist daher noch nicht in den Betrieb eingebaut. Sinnvoll wird er bei größerem Verzug
+(ab etwa 2 h) und im Sommer. Vor dem Einschalten den Backtest mit Sommerdaten wiederholen und NL klären.

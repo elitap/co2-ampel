@@ -45,6 +45,15 @@ def main(argv: list[str] | None = None) -> int:
     p_er.add_argument("--out", type=Path, required=True)
     p_er.add_argument("--pages-url", default="https://elitap.github.io/co2-ampel")
 
+    p_bf = sub.add_parser("backtest-fetch", help="Nowcast-Backtest: Energy-Charts-Rohdaten speichern")
+    p_bf.add_argument("--data", type=Path, required=True)
+    p_bf.add_argument("--start", required=True, help="z. B. 2026-11-24T00:00Z")
+    p_bf.add_argument("--end", required=True)
+
+    p_bt = sub.add_parser("backtest", help="Nowcast-Backtest auswerten")
+    p_bt.add_argument("--data", type=Path, required=True)
+    p_bt.add_argument("--out", type=Path, required=True)
+
     args = parser.parse_args(argv)
     logging.basicConfig(
         level=logging.DEBUG if args.verbose else logging.INFO,
@@ -90,6 +99,17 @@ def main(argv: list[str] | None = None) -> int:
         from .validation import write_report
 
         write_report(cfg, args.data, args.out, args.reference, args.notes)
+        return 0
+
+    if args.cmd in ("backtest-fetch", "backtest"):
+        from datetime import datetime
+
+        from .backtest import fetch, run_backtest
+
+        if args.cmd == "backtest-fetch":
+            fetch(cfg, args.data, datetime.fromisoformat(args.start), datetime.fromisoformat(args.end))
+        else:
+            print(run_backtest(cfg, args.data, args.out, [1, 2, 3]))
         return 0
     return 1
 
