@@ -69,6 +69,14 @@ python -m co2ampel run --out ../public --previous-url https://elitap.github.io/c
   - Daten mit 1–4 h Verzug
   - `public_power` für DK und UA liefert 404, UK-Daten sind unvollständig (GB ist deshalb extern)
   - `cbpf` liefert am aktuellen Rand Platzhalter `0.0` statt `null`; sie werden abgeschnitten
+- **ENTSO-E:**
+  - Token ist gesetzt (Secret `ENTSOE_API_TOKEN`). Gebotszonen sind aktiv (NO, SE, IT; DK siehe offene Punkte).
+  - Antworten brauchen oft 20–40 s. Deshalb 16 Anfragen parallel, gleichzeitig mit dem Energy-Charts-Abruf.
+  - Gelegentlich kommt HTTP 599 (wird wiederholt).
+  - A11 gibt es nur je Gebotszone, nicht für Länder mit mehreren Zonen (DK, IT, NO, SE).
+  - Für IT-CNOR/IT-SARD gibt es keine A11-Daten; diese Grenze gilt als 0 MW.
+- **GitHub-Concurrency:** In der Gruppe `compute` wartet höchstens ein Lauf. Ein neu eingeplanter Lauf
+  (z. B. vom `next`-Job) bricht einen wartenden manuellen Lauf ab („cancelled“ ist dann kein Fehler).
 - **AGP 9:**
   - compileSdk 37.2 nötig (`compileSdk { version = release(37) { minorApiLevel = 2 } }`)
   - Unit-Tests gibt es nur für debug (`testDebugUnitTest`)
@@ -78,10 +86,10 @@ python -m co2ampel run --out ../public --previous-url https://elitap.github.io/c
 - **Windows-Entwicklung:** `.gitattributes` erzwingt LF. `gradlew` braucht das Ausführungsbit (`git update-index --chmod=+x`).
 
 ## Offene Punkte
-- **ENTSO-E-Token fehlt noch** (`gh secret set ENTSOE_API_TOKEN`). Ohne Token ist DK `unknown`, und Gebotszonen
-  sind inaktiv. Nach dem Setzen den ersten Lauf prüfen: Log „Gebotszonen: aufgeteilt …“, EIC-Codes in `bidding_zones.yaml`.
-- **Aktualität:** Mit Energy-Charts allein sind Messwerte 2–4 h alt.
-  - Mit ENTSO-E-Token wird es ~1 h, weil ENTSO-E ab 1 h Alter die Lücke füllt.
+- **DK ist `unknown`:** ENTSO-E liefert seit 01.12.2026 keine A75-Daten für DK, DK1 und DK2
+  („No matching data“), und Energy-Charts `public_power/dk` gibt 404. Sobald ENTSO-E wieder liefert,
+  wird DK automatisch aufgeteilt.
+- **Aktualität:** Mit Energy-Charts allein sind Messwerte 2–4 h alt. ENTSO-E füllt ab 1 h Alter die Lücke, damit sind es ~1 h.
   - APG (AT, ~1 h) ist fertig, aber per `apg.enabled: false` aus. Erst einschalten, wenn APG schriftlich zustimmt
     (Anfrage an marktinformation@apg.at).
   - Noch offen: Hochrechnung der aktuellen Stunde mit Prognosen (`forecast`).
