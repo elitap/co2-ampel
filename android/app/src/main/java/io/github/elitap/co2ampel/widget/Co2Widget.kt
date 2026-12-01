@@ -68,10 +68,9 @@ fun levelShortText(level: Level): Int = when (level) {
 
 /**
  * Inhalt richtet sich nach der tatsächlichen Größe (beide Widget-Typen):
- * - ganz klein: nur Wert und "AT · 20:30"
- * - schmal: Ampelpunkt, Wert, Land ausgeschrieben, "Messzeit 20:30" untereinander
+ * - 1x1 bis 2x2: Ampelpunkt links, rechts Wert, Kürzel und Messzeit untereinander (1x1 kleiner)
  * - breit: Ampelpunkt links, daneben Wert mit Einheit, Land, "Messzeit 20:30"
- * Die Ampelstufe als Wort steht nur in der Bedienungshilfe.
+ * Die Ampelstufe als Wort steht nur in der Bedienungshilfe; veraltet = Messzeit fett.
  */
 abstract class Co2WidgetBase : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Exact
@@ -122,12 +121,21 @@ private fun WidgetContent(model: WidgetModel) {
         fontWeight = if (model.outdated) FontWeight.Bold else FontWeight.Normal,
     )
 
-    if (size.width < COMPACT_WIDTH || size.height < COMPACT_HEIGHT) {
-        Column(modifier = root, horizontalAlignment = Alignment.CenterHorizontally,
+    if (size.width < WIDE_WIDTH) {
+        // 1x1 bis 2x2: Ampelpunkt links, rechts Wert, Kürzel und Messzeit untereinander
+        val tiny = size.width < COMPACT_WIDTH || size.height < COMPACT_HEIGHT
+        Row(modifier = root, horizontalAlignment = Alignment.CenterHorizontally,
             verticalAlignment = Alignment.CenterVertically) {
-            Text(valueText, style = TextStyle(color = textPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold),
-                maxLines = 1)
-            Text("${model.zone} · $time", style = secondary.copy(fontSize = 12.sp), maxLines = 1)
+            Image(ImageProvider(dotDrawable(model.level)), contentDescription = null,
+                modifier = GlanceModifier.size(if (tiny) 14.dp else 28.dp))
+            Spacer(GlanceModifier.width(if (tiny) 5.dp else 10.dp))
+            Column {
+                Text(valueText, style = TextStyle(color = textPrimary, fontSize = if (tiny) 18.sp else 28.sp,
+                    fontWeight = FontWeight.Bold), maxLines = 1)
+                Text(model.zone, style = secondary.copy(fontSize = if (tiny) 11.sp else 15.sp,
+                    fontWeight = FontWeight.Normal), maxLines = 1)
+                Text(time, style = secondary.copy(fontSize = if (tiny) 11.sp else 15.sp), maxLines = 1)
+            }
         }
         return
     }
@@ -135,25 +143,14 @@ private fun WidgetContent(model: WidgetModel) {
     val language = context.resources.configuration.locales[0].language
     val name = model.zoneInfo?.displayName(language) ?: model.zone
     val measured = context.getString(R.string.widget_measured, time) + if (model.outdated) " · $stale" else ""
-    if (size.width < WIDE_WIDTH) {
-        Column(modifier = root, horizontalAlignment = Alignment.CenterHorizontally,
-            verticalAlignment = Alignment.CenterVertically) {
-            Image(ImageProvider(dotDrawable(model.level)), contentDescription = null, modifier = GlanceModifier.size(22.dp))
-            Text(valueText, style = TextStyle(color = textPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold),
-                maxLines = 1)
+    Row(modifier = root, verticalAlignment = Alignment.CenterVertically) {
+        Image(ImageProvider(dotDrawable(model.level)), contentDescription = null, modifier = GlanceModifier.size(40.dp))
+        Spacer(GlanceModifier.width(12.dp))
+        Column {
+            Text("$valueText ${context.getString(R.string.unit_short)}",
+                style = TextStyle(color = textPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold), maxLines = 1)
             Text(name, style = secondary.copy(fontWeight = FontWeight.Normal), maxLines = 1)
             Text(measured, style = secondary, maxLines = 1)
-        }
-    } else {
-        Row(modifier = root, verticalAlignment = Alignment.CenterVertically) {
-            Image(ImageProvider(dotDrawable(model.level)), contentDescription = null, modifier = GlanceModifier.size(40.dp))
-            Spacer(GlanceModifier.width(12.dp))
-            Column {
-                Text("$valueText ${context.getString(R.string.unit_short)}",
-                    style = TextStyle(color = textPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold), maxLines = 1)
-                Text(name, style = secondary.copy(fontWeight = FontWeight.Normal), maxLines = 1)
-                Text(measured, style = secondary, maxLines = 1)
-            }
         }
     }
 }
