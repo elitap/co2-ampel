@@ -6,21 +6,21 @@
     android:background="@drawable/widget_background"
     android:gravity="center"
     android:orientation="vertical"
-    android:padding="8dp">
-
-    <ImageView
-        android:layout_width="24dp"
-        android:layout_height="24dp"
-        android:importantForAccessibility="no"
-        android:src="@drawable/dot_green" />
+    android:padding="8dp"
+    tools:ignore="HardcodedText">
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
         android:textColor="@color/widget_text"
-        android:textSize="16sp"
+        android:textSize="20sp"
         android:textStyle="bold"
-        tools:ignore="HardcodedText"
         android:text="120" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textColor="@color/widget_text_secondary"
+        android:textSize="12sp"
+        android:text="AT · 14:15" />
 </LinearLayout>

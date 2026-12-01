@@ -11,6 +11,8 @@ import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
+import androidx.glance.LocalSize
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
@@ -65,24 +67,36 @@ fun levelShortText(level: Level): Int = when (level) {
 }
 
 /**
- * Gemeinsame Basis: klein = Ampelpunkt, Wert, "Zone · Messzeit"; mittel = Ampelpunkt, Wert mit Einheit,
- * Zonenname und Messzeit. Die Ampelstufe steht nur in der Bedienungshilfe (der Punkt zeigt sie bereits).
+ * Inhalt richtet sich nach der tatsächlichen Größe (beide Widget-Typen):
+ * - ganz klein: nur Wert und "AT · 20:30"
+ * - schmal: Ampelpunkt, Wert, Land ausgeschrieben, "Messzeit 20:30" untereinander
+ * - breit: Ampelpunkt links, daneben Wert mit Einheit, Land, "Messzeit 20:30"
+ * Die Ampelstufe als Wort steht nur in der Bedienungshilfe.
  */
-abstract class Co2WidgetBase(private val medium: Boolean) : GlanceAppWidget() {
+abstract class Co2WidgetBase : GlanceAppWidget() {
+    override val sizeMode: SizeMode = SizeMode.Exact
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
         val zone = SettingsStore(context).widgetZone(appWidgetId)
         val cached = runCatching { Co2Repository(context).cachedLatest() }.getOrNull()
         val model = widgetModel(cached?.snapshot, cached?.fetchedAt, zone, Instant.now())
-        provideContent { WidgetContent(model, medium) }
+        provideContent { WidgetContent(model) }
     }
 }
 
-class SmallWidget : Co2WidgetBase(medium = false)
-class MediumWidget : Co2WidgetBase(medium = true)
+class SmallWidget : Co2WidgetBase()
+class MediumWidget : Co2WidgetBase()
+
+/** Unter dieser Größe nur Wert, Kürzel und Uhrzeit. */
+private val COMPACT_WIDTH = 100.dp
+private val COMPACT_HEIGHT = 90.dp
+
+/** Ab dieser Breite steht der Ampelpunkt links neben dem Text. */
+private val WIDE_WIDTH = 170.dp
 
 @Composable
-private fun WidgetContent(model: WidgetModel, medium: Boolean) {
+private fun WidgetContent(model: WidgetModel) {
     val context = LocalContext.current
     val unit = context.getString(R.string.unit)
     val levelText = context.getString(levelShortText(model.level))
@@ -100,36 +114,45 @@ private fun WidgetContent(model: WidgetModel, medium: Boolean) {
 
     val time = model.dataTime?.let { formatClock(it, ZoneId.systemDefault()) } ?: "–"
     val stale = context.getString(R.string.stale_short)
-    if (!medium) {
+    val size = LocalSize.current
+    // veraltet: Messzeit fett (ganz klein ist für das Wort kein Platz)
+    val secondary = TextStyle(
+        color = textSecondary,
+        fontSize = 13.sp,
+        fontWeight = if (model.outdated) FontWeight.Bold else FontWeight.Normal,
+    )
+
+    if (size.width < COMPACT_WIDTH || size.height < COMPACT_HEIGHT) {
+        Column(modifier = root, horizontalAlignment = Alignment.CenterHorizontally,
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(valueText, style = TextStyle(color = textPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold),
+                maxLines = 1)
+            Text("${model.zone} · $time", style = secondary.copy(fontSize = 12.sp), maxLines = 1)
+        }
+        return
+    }
+
+    val language = context.resources.configuration.locales[0].language
+    val name = model.zoneInfo?.displayName(language) ?: model.zone
+    val measured = context.getString(R.string.widget_measured, time) + if (model.outdated) " · $stale" else ""
+    if (size.width < WIDE_WIDTH) {
         Column(modifier = root, horizontalAlignment = Alignment.CenterHorizontally,
             verticalAlignment = Alignment.CenterVertically) {
             Image(ImageProvider(dotDrawable(model.level)), contentDescription = null, modifier = GlanceModifier.size(22.dp))
-            Text(valueText, style = TextStyle(color = textPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold))
-            Text(
-                if (model.outdated) "${model.zone} · $stale" else "${model.zone} · $time",
-                style = TextStyle(color = textSecondary, fontSize = 11.sp),
-                maxLines = 1,
-            )
+            Text(valueText, style = TextStyle(color = textPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold),
+                maxLines = 1)
+            Text(name, style = secondary.copy(fontWeight = FontWeight.Normal), maxLines = 1)
+            Text(measured, style = secondary, maxLines = 1)
         }
     } else {
-        val language = context.resources.configuration.locales[0].language
-        val name = model.zoneInfo?.displayName(language) ?: model.zone
         Row(modifier = root, verticalAlignment = Alignment.CenterVertically) {
             Image(ImageProvider(dotDrawable(model.level)), contentDescription = null, modifier = GlanceModifier.size(40.dp))
             Spacer(GlanceModifier.width(12.dp))
             Column {
                 Text("$valueText ${context.getString(R.string.unit_short)}",
                     style = TextStyle(color = textPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold), maxLines = 1)
-                Text(name, style = TextStyle(color = textSecondary, fontSize = 13.sp), maxLines = 1)
-                Text(
-                    context.getString(R.string.widget_measured, time) + if (model.outdated) " · $stale" else "",
-                    style = TextStyle(
-                        color = textSecondary,
-                        fontSize = 13.sp,
-                        fontWeight = if (model.outdated) FontWeight.Bold else FontWeight.Normal,
-                    ),
-                    maxLines = 1,
-                )
+                Text(name, style = secondary.copy(fontWeight = FontWeight.Normal), maxLines = 1)
+                Text(measured, style = secondary, maxLines = 1)
             }
         }
     }
