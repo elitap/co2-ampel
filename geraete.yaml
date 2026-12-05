@@ -1,0 +1,5 @@
+# Steuerung fuer alle WostAnzeigen
+# modus: preis, co2 oder aus
+modus: preis
+# nachricht: Text unten am Display, leer lassen = keine
+nachricht:
