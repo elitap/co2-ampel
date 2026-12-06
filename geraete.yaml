@@ -1,7 +1,4 @@
-# Steuerung fuer alle WostAnzeigen
-# modus: preis, co2 oder aus
-modus: preis
-# nachricht: Text unten am Display, leer lassen = keine
+modus: co2
 nachricht: Hallo
-# led: auto, gruen, gelb oder rot
-led: rot
+led: auto
+zone: AT
