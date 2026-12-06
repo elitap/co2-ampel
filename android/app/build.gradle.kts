@@ -19,10 +19,14 @@ android {
         applicationId = "io.github.elitap.co2ampel"
         minSdk = 26
         targetSdk = 37
-        versionCode = 4
-        versionName = "1.1.2"
-        // Einzige Datenquelle: GitHub Pages dieses Repos (nur HTTPS)
+        versionCode = 5
+        versionName = "1.2.0"
+        // Datenquelle: GitHub Pages dieses Repos (nur HTTPS)
         buildConfigField("String", "DATA_BASE_URL", "\"https://elitap.github.io/co2-ampel/\"")
+        // Steuerdatei der WostAnzeigen (GitHub-Contents-API, Schreiben nur mit Schlüssel)
+        buildConfigField("String", "CONTROL_REPO", "\"elitap/co2-ampel\"")
+        buildConfigField("String", "CONTROL_PATH", "\"geraete.yaml\"")
+        buildConfigField("String", "CONTROL_BRANCH", "\"main\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

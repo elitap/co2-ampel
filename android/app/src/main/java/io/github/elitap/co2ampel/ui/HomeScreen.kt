@@ -90,6 +90,7 @@ fun HomeScreen(
     onZones: () -> Unit,
     onSelectZone: (String) -> Unit,
     onInfo: () -> Unit,
+    onControl: () -> Unit,
     onRefresh: () -> Unit,
 ) {
     val colors = LocalCo2Colors.current
@@ -119,6 +120,9 @@ fun HomeScreen(
             )
             IconButton(onClick = onRefresh) {
                 Icon(painterResource(R.drawable.ic_refresh), stringResource(R.string.action_refresh), tint = colors.fg)
+            }
+            IconButton(onClick = onControl) {
+                Icon(painterResource(R.drawable.ic_tune), stringResource(R.string.action_control), tint = colors.fg)
             }
             IconButton(onClick = onInfo) {
                 Icon(painterResource(R.drawable.ic_info), stringResource(R.string.action_info), tint = colors.fg)
