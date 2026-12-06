@@ -76,7 +76,7 @@
     <string name="info_sources_title">Quellen und Lizenzen</string>
     <string name="info_sources">Energy-Charts (Fraunhofer ISE), energy-charts.info – Lizenz CC BY 4.0. Falls konfiguriert: ENTSO-E Transparency Platform, transparency.entsoe.eu. Emissionsfaktoren: IPCC AR5 WG III Annex III (2014).</string>
     <string name="info_privacy_title">Datenschutz</string>
-    <string name="info_privacy">Kein Tracking, keine Analytics. Die App lädt nur öffentliche JSON-Dateien von elitap.github.io.</string>
+    <string name="info_privacy">Kein Tracking, keine Analytics. Die App lädt nur öffentliche JSON-Dateien von elitap.github.io. Wenn du Anzeigen steuerst, spricht sie zusätzlich mit api.github.com und nutzt dabei deinen Schlüssel.</string>
     <string name="info_source_code">Quellcode: github.com/elitap/co2-ampel</string>
 
     <string name="widget_small_label">CO2-Ampel (klein)</string>
@@ -84,4 +84,27 @@
     <string name="widget_small_description">Ampel, Wert, Kürzel und Messzeit</string>
     <string name="widget_medium_description">Ampel, Wert, Land und Messzeit</string>
     <string name="widget_config_title">Zone für das Widget wählen</string>
+    <string name="action_control">Anzeigen steuern</string>
+    <string name="control_title">Anzeigen steuern</string>
+    <string name="control_intro">Setzt Modus und Nachricht für alle WostAnzeigen über geraete.yaml auf GitHub. Die Geräte übernehmen Änderungen in etwa 20 Minuten.</string>
+    <string name="control_mode">Modus</string>
+    <string name="control_mode_price">Strompreis</string>
+    <string name="control_mode_co2">CO2-Ampel</string>
+    <string name="control_mode_off">Aus</string>
+    <string name="control_message">Nachricht</string>
+    <string name="control_message_hint">Text unten am Display (leer = keine)</string>
+    <string name="control_message_count">%1$d / %2$d Zeichen</string>
+    <string name="control_save">Speichern</string>
+    <string name="control_saved">Gespeichert. Die Geräte übernehmen es in etwa 20 Minuten.</string>
+    <string name="control_need_token">Zum Speichern unten einen GitHub-Schlüssel eingeben.</string>
+    <string name="control_bad_token">Der GitHub-Schlüssel ist ungültig oder abgelaufen.</string>
+    <string name="control_no_rights">Der GitHub-Schlüssel hat kein Schreibrecht für dieses Repository.</string>
+    <string name="control_conflict">Die Datei wurde inzwischen geändert. Neu laden und nochmal versuchen.</string>
+    <string name="control_failed">GitHub nicht erreichbar. Verbindung prüfen und nochmal versuchen.</string>
+    <string name="control_token">GitHub-Schlüssel</string>
+    <string name="control_token_help">Fine-grained Personal Access Token nur für elitap/co2-ampel mit der Berechtigung Contents: Read and write. Er wird verschlüsselt nur auf diesem Gerät gespeichert.</string>
+    <string name="control_token_hint">Personal Access Token</string>
+    <string name="control_token_save">Schlüssel speichern</string>
+    <string name="control_token_set">Auf diesem Gerät ist ein Schlüssel gespeichert.</string>
+    <string name="control_token_clear">Schlüssel löschen</string>
 </resources>

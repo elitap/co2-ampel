@@ -15,13 +15,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.elitap.co2ampel.R
 import io.github.elitap.co2ampel.domain.Thresholds
 import io.github.elitap.co2ampel.ui.theme.Co2Theme
 import kotlinx.coroutines.delay
 import java.time.Instant
 
-private enum class Screen { HOME, ZONES, INFO }
+private enum class Screen { HOME, ZONES, INFO, CONTROL }
 
 class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
@@ -55,6 +56,7 @@ private fun AppRoot(viewModel: MainViewModel) {
             },
             onSelectZone = viewModel::selectZone,
             onInfo = { screen = Screen.INFO },
+            onControl = { screen = Screen.CONTROL },
             onRefresh = {
                 now = Instant.now()
                 viewModel.refresh()
@@ -74,5 +76,19 @@ private fun AppRoot(viewModel: MainViewModel) {
             thresholds = state.latest?.snapshot?.thresholds ?: Thresholds(),
             onBack = { screen = Screen.HOME },
         )
+        Screen.CONTROL -> {
+            val control: ControlViewModel = viewModel()
+            val controlState by control.state.collectAsStateWithLifecycle()
+            ControlScreen(
+                state = controlState,
+                onMode = control::setMode,
+                onMessage = control::setMessage,
+                onSave = control::save,
+                onReload = control::reload,
+                onSaveToken = control::saveToken,
+                onClearToken = control::clearToken,
+                onBack = { screen = Screen.HOME },
+            )
+        }
     }
 }

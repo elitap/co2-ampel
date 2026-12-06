@@ -76,7 +76,7 @@
     <string name="info_sources_title">Sources and licences</string>
     <string name="info_sources">Energy-Charts (Fraunhofer ISE), energy-charts.info – licence CC BY 4.0. If configured: ENTSO-E Transparency Platform, transparency.entsoe.eu. Emission factors: IPCC AR5 WG III Annex III (2014).</string>
     <string name="info_privacy_title">Privacy</string>
-    <string name="info_privacy">No tracking, no analytics. The app only downloads public JSON files from elitap.github.io.</string>
+    <string name="info_privacy">No tracking, no analytics. The app only downloads public JSON files from elitap.github.io. If you use display control, it also talks to api.github.com with the key you entered.</string>
     <string name="info_source_code">Source code: github.com/elitap/co2-ampel</string>
 
     <string name="widget_small_label">CO2 traffic light (small)</string>
@@ -84,4 +84,27 @@
     <string name="widget_small_description">Traffic light, value, code and time</string>
     <string name="widget_medium_description">Traffic light, value, country and time</string>
     <string name="widget_config_title">Choose zone for widget</string>
+    <string name="action_control">Control displays</string>
+    <string name="control_title">Control displays</string>
+    <string name="control_intro">Sets the mode and message for all WostAnzeige displays via geraete.yaml on GitHub. Devices pick up changes within about 20 minutes.</string>
+    <string name="control_mode">Mode</string>
+    <string name="control_mode_price">Electricity price</string>
+    <string name="control_mode_co2">CO2 traffic light</string>
+    <string name="control_mode_off">Off</string>
+    <string name="control_message">Message</string>
+    <string name="control_message_hint">Text at the bottom of the display (empty = none)</string>
+    <string name="control_message_count">%1$d / %2$d characters</string>
+    <string name="control_save">Save</string>
+    <string name="control_saved">Saved. Devices update within about 20 minutes.</string>
+    <string name="control_need_token">Enter a GitHub key below to save changes.</string>
+    <string name="control_bad_token">The GitHub key is invalid or has expired.</string>
+    <string name="control_no_rights">The GitHub key has no write access to this repository.</string>
+    <string name="control_conflict">The file was changed in the meantime. Reload and try again.</string>
+    <string name="control_failed">Could not reach GitHub. Check the connection and try again.</string>
+    <string name="control_token">GitHub key</string>
+    <string name="control_token_help">Fine-grained personal access token with access only to elitap/co2-ampel and the permission Contents: Read and write. It is stored encrypted on this device only.</string>
+    <string name="control_token_hint">Personal access token</string>
+    <string name="control_token_save">Save key</string>
+    <string name="control_token_set">A key is stored on this device.</string>
+    <string name="control_token_clear">Delete key</string>
 </resources>
