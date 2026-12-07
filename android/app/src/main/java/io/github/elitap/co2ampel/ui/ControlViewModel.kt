@@ -8,7 +8,6 @@ import io.github.elitap.co2ampel.data.DeviceControlRepository
 import io.github.elitap.co2ampel.data.TokenStore
 import io.github.elitap.co2ampel.domain.DeviceControl
 import io.github.elitap.co2ampel.domain.DeviceControlFormat
-import io.github.elitap.co2ampel.domain.DeviceMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,8 +18,7 @@ enum class ControlStatus { NONE, LOADED, SAVED, BAD_TOKEN, NO_RIGHTS, CONFLICT, 
 
 data class ControlState(
     val hasToken: Boolean = false,
-    val mode: DeviceMode = DeviceMode.PRICE,
-    val message: String = "",
+    val control: DeviceControl = DeviceControl(),
     val sha: String? = null,
     val busy: Boolean = false,
     val status: ControlStatus = ControlStatus.NONE,
@@ -37,9 +35,10 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
         reload()
     }
 
-    fun setMode(mode: DeviceMode) = _state.update { it.copy(mode = mode) }
-
-    fun setMessage(text: String) = _state.update { it.copy(message = text.take(DeviceControlFormat.MAX_MESSAGE * 2)) }
+    /** Übernimmt eine Änderung aus dem Bildschirm; gespeichert wird erst mit [save]. */
+    fun change(control: DeviceControl) = _state.update {
+        it.copy(control = control.copy(message = control.message.take(DeviceControlFormat.MAX_MESSAGE * 2)))
+    }
 
     fun saveToken(token: String) {
         viewModelScope.launch {
@@ -70,8 +69,7 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             _state.update { it.copy(busy = true) }
-            val control = DeviceControl(s.mode, s.message)
-            apply(repo.save(token, control, sha), ControlStatus.SAVED)
+            apply(repo.save(token, s.control, sha), ControlStatus.SAVED)
         }
     }
 
@@ -79,8 +77,7 @@ class ControlViewModel(app: Application) : AndroidViewModel(app) {
         _state.update {
             when (result) {
                 is ControlResult.Loaded -> it.copy(
-                    mode = result.control.mode,
-                    message = result.control.message,
+                    control = result.control,
                     sha = result.sha,
                     busy = false,
                     status = okStatus,

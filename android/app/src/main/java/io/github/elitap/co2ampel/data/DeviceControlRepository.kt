@@ -63,7 +63,7 @@ class DeviceControlRepository(
         try {
             val text = DeviceControlFormat.render(control)
             val payload = buildJsonObject {
-                put("message", "Geraetesteuerung: modus ${control.mode.key}")
+                put("message", "Geraetesteuerung aus der App")
                 put("content", Base64.getEncoder().encodeToString(text.toByteArray(Charsets.UTF_8)))
                 put("sha", sha)
                 put("branch", branch)
