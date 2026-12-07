@@ -81,8 +81,7 @@ private fun AppRoot(viewModel: MainViewModel) {
             val controlState by control.state.collectAsStateWithLifecycle()
             ControlScreen(
                 state = controlState,
-                onMode = control::setMode,
-                onMessage = control::setMessage,
+                onChange = control::change,
                 onSave = control::save,
                 onReload = control::reload,
                 onSaveToken = control::saveToken,
