@@ -6,12 +6,12 @@ takt: 8
 # zone: Land fuer Preis und CO2 (AT, DE, CH, IT-NORD); auto = Vorgabe des Geraets
 zone: AT
 # nachricht: eigene Seite im Wechsel, leer = keine
-nachricht: HAhA
+nachricht: :)
 # nachricht_bis: JJJJ-MM-TT HH:MM, danach verschwindet sie; leer = nie
 nachricht_bis:
 # led: auto (nach Preis), gruen, gelb, rot oder aus
 led: auto
-led_helligkeit: 100
+led_helligkeit: 45
 # nachtruhe: von-bis, Display und LED aus; aus = keine
 nachtruhe: 22-6
 # preis_guenstig / preis_teuer: ct/kWh inkl. Aufschlag; leer = Vergleich mit dem Tag
