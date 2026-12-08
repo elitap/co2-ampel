@@ -3,6 +3,7 @@ package io.github.elitap.co2ampel.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +18,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
@@ -34,6 +37,8 @@ import androidx.compose.ui.unit.sp
 import io.github.elitap.co2ampel.R
 import io.github.elitap.co2ampel.domain.DayAheadPrices
 import io.github.elitap.co2ampel.domain.Level
+import io.github.elitap.co2ampel.domain.NightRest
+import io.github.elitap.co2ampel.domain.PriceWindow
 import io.github.elitap.co2ampel.domain.ctPerKwh
 import io.github.elitap.co2ampel.domain.formatClock
 import io.github.elitap.co2ampel.domain.formatDayClock
@@ -60,7 +65,7 @@ private fun priceLevel(v: Double, min: Double, max: Double): Level {
 
 /** Abschnitt "Strompreis (Day-Ahead)" für die gewählte Zone. [bzn] null = Land mit mehreren Gebotszonen. */
 @Composable
-fun PriceSection(bzn: String?, prices: DayAheadPrices?, loading: Boolean, now: Instant) {
+fun PriceSection(bzn: String?, prices: DayAheadPrices?, loading: Boolean, now: Instant, night: NightRest? = null) {
     val colors = LocalCo2Colors.current
     val muted = MaterialTheme.typography.bodyMedium
     when {
@@ -85,7 +90,9 @@ fun PriceSection(bzn: String?, prices: DayAheadPrices?, loading: Boolean, now: I
     val selEnd = points.getOrNull(selected + 1)?.start ?: sel.start.plusSeconds(900)
     val unit = stringResource(R.string.price_unit)
 
+    val cheap = p.cheapestWindow(night = night, zone = zone)
     Column(Modifier.fillMaxWidth()) {
+        if (cheap != null) CheapestBox(cheap, now, zone)
         Row(verticalAlignment = Alignment.Bottom) {
             Text(formatCt(sel.eurPerMwh), color = levelColor(priceLevel(sel.eurPerMwh, min, max)),
                 fontSize = 40.sp, fontWeight = FontWeight.Bold)
@@ -110,14 +117,22 @@ fun PriceSection(bzn: String?, prices: DayAheadPrices?, loading: Boolean, now: I
             style = muted,
             modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
         )
-        PriceBars(p, min, max, selected, nowIndex) { selected = it }
+        PriceBars(p, min, max, selected, nowIndex, cheap) { selected = it }
         Text(stringResource(R.string.price_note, p.bzn), color = colors.muted,
             style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
     }
 }
 
 @Composable
-private fun PriceBars(p: DayAheadPrices, min: Double, max: Double, selected: Int, nowIndex: Int, onSelect: (Int) -> Unit) {
+private fun PriceBars(
+    p: DayAheadPrices,
+    min: Double,
+    max: Double,
+    selected: Int,
+    nowIndex: Int,
+    cheap: PriceWindow?,
+    onSelect: (Int) -> Unit,
+) {
     val colors = LocalCo2Colors.current
     val zone = ZoneId.systemDefault()
     val n = p.points.size
@@ -148,6 +163,15 @@ private fun PriceBars(p: DayAheadPrices, min: Double, max: Double, selected: Int
         val bw = size.width / n
         fun y(v: Double) = (h * (1 - (v - lo) / (hi - lo))).toFloat()
         val zeroY = y(0.0)
+        // günstigstes Fenster hinterlegen
+        if (cheap != null) {
+            val a = p.points.indexOfFirst { !it.start.isBefore(cheap.start) }
+            val b = p.points.indexOfLast { it.start.isBefore(cheap.end) }
+            if (a >= 0 && b >= a) {
+                drawRect(levelColor(Level.GREEN).copy(alpha = 0.18f), topLeft = Offset(a * bw, 0f),
+                    size = Size((b - a + 1) * bw, h))
+            }
+        }
         for ((i, pt) in p.points.withIndex()) {
             val top = minOf(y(pt.eurPerMwh), zeroY)
             val height = maxOf(kotlin.math.abs(y(pt.eurPerMwh) - zeroY), 1f)
@@ -167,5 +191,38 @@ private fun PriceBars(p: DayAheadPrices, min: Double, max: Double, selected: Int
         val last = measurer.measure(formatClock(p.points.last().start.plusSeconds(900), zone), axisStyle)
         drawText(first, topLeft = Offset(0f, size.height - first.size.height))
         drawText(last, topLeft = Offset(size.width - last.size.width, size.height - last.size.height))
+    }
+}
+
+/** Hervorgehobene Zeile "Am günstigsten heute: 13:00–15:00 Uhr". In dieser Zeit leuchtet die WostAnzeige grün. */
+@Composable
+private fun CheapestBox(w: PriceWindow, now: Instant, zone: ZoneId) {
+    val colors = LocalCo2Colors.current
+    val green = levelColor(Level.GREEN)
+    val state = when {
+        w.contains(now) -> stringResource(R.string.price_cheapest_now)
+        now.isBefore(w.start) -> ""
+        else -> stringResource(R.string.price_cheapest_past)
+    }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(bottom = 10.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(colors.card)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        Text(stringResource(R.string.price_cheapest_title), color = colors.fg, fontWeight = FontWeight.SemiBold)
+        Text(
+            stringResource(R.string.price_cheapest_time, formatClock(w.start, zone), formatClock(w.end, zone)),
+            color = green,
+            fontSize = 28.sp,
+            fontWeight = FontWeight.Bold,
+        )
+        Text(
+            stringResource(R.string.price_cheapest_avg, formatCt(w.avgEurPerMwh)) + state,
+            color = colors.muted,
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }
