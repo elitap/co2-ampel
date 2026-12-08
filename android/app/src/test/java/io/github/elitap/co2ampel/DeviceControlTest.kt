@@ -74,6 +74,13 @@ class DeviceControlTest {
     }
 
     @Test
+    fun forecastPage() {
+        assertTrue(DeviceControlFormat.parse("anzeige: co2, prognose").showForecast)
+        assertFalse(DeviceControlFormat.parse("anzeige: preis, co2").showForecast)
+        assertFalse(DeviceControlFormat.parse("modus: co2").showForecast)
+    }
+
+    @Test
     fun nightOff() {
         assertFalse(DeviceControlFormat.parse("nachtruhe: aus").nightEnabled)
         assertTrue(DeviceControlFormat.render(DeviceControl(nightEnabled = false)).contains("\nnachtruhe: aus\n"))
@@ -94,6 +101,7 @@ class DeviceControlTest {
         val c = DeviceControl(
             showPrice = true,
             showCo2 = true,
+            showForecast = true,
             interval = 4,
             zone = "AT",
             message = "Hallo Österreich",
@@ -109,7 +117,7 @@ class DeviceControlTest {
         )
         val text = DeviceControlFormat.render(c)
         assertEquals(c, DeviceControlFormat.parse(text))
-        assertTrue(text.contains("\nanzeige: preis, co2\n"))
+        assertTrue(text.contains("\nanzeige: preis, co2, prognose\n"))
         assertTrue(text.contains("\nnachtruhe: 21:15-7\n"))
         assertTrue(text.contains("\npreis_guenstig: 12.5\n"))
     }

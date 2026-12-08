@@ -93,6 +93,7 @@
     <string name="control_pages">Display</string>
     <string name="control_page_price">Electricity price</string>
     <string name="control_page_co2">CO2 traffic light</string>
+    <string name="control_page_forecast">Best time (green power forecast)</string>
     <string name="control_pages_help">Each page fills the whole screen. The display rotates through the ticked pages and, while it is active, the message.</string>
     <string name="control_pages_off">Nothing ticked and no message: the display stays off.</string>
     <string name="control_interval">Change page every %1$d s</string>
@@ -104,7 +105,7 @@
     <string name="control_zone_it_nord">Northern Italy</string>
     <string name="control_message_until">Show only until</string>
     <string name="control_led">LED</string>
-    <string name="control_led_auto">Automatic: price rating</string>
+    <string name="control_led_auto">Automatic: green power forecast</string>
     <string name="control_led_green">Always green</string>
     <string name="control_led_yellow">Always yellow</string>
     <string name="control_led_red">Always red</string>
@@ -134,4 +135,14 @@
     <string name="control_token_save">Save key</string>
     <string name="control_token_set">A key is stored on this device.</string>
     <string name="control_token_clear">Delete key</string>
+    <string name="price_title">Electricity price (day-ahead)</string>
+    <string name="price_unit">ct/kWh</string>
+    <string name="price_now">Now, %1$s–%2$s</string>
+    <string name="price_at">%1$s–%2$s</string>
+    <string name="price_range">Lowest %1$s ct (%2$s), highest %3$s ct (%4$s)</string>
+    <string name="price_note">Wholesale price of bidding zone %1$s, without grid fees, levies and taxes. Source: Energy-Charts (Fraunhofer ISE). Tap or drag to see single times.</string>
+    <string name="price_chart_description">Day-ahead prices from %1$s to %2$s ct per kWh</string>
+    <string name="price_loading">Loading electricity price …</string>
+    <string name="price_missing">No electricity price available for this zone right now.</string>
+    <string name="price_pick_subzone">This country has several bidding zones. Pick a sub-zone above to see the price (e.g. Italy North).</string>
 </resources>

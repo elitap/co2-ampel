@@ -1,6 +1,6 @@
 package io.github.elitap.co2ampel.domain
 
-/** Farbe der LED an den WostAnzeigen. AUTO = nach der Preiseinschätzung (günstig, mittel, teuer). */
+/** Farbe der LED an den WostAnzeigen. AUTO = nach der Stromampel-Prognose, ohne Prognose nach dem Preis. */
 enum class LedMode(val key: String) { AUTO("auto"), GREEN("gruen"), YELLOW("gelb"), RED("rot"), OFF("aus") }
 
 /**
@@ -10,6 +10,8 @@ enum class LedMode(val key: String) { AUTO("auto"), GREEN("gruen"), YELLOW("gelb
 data class DeviceControl(
     val showPrice: Boolean = true,
     val showCo2: Boolean = false,
+    /** Seite "Beste Zeit" mit der Prognose für Ökostrom. */
+    val showForecast: Boolean = false,
     /** Sekunden je Seite. */
     val interval: Int = 3,
     /** Zone für Preis und CO2, z. B. AT oder IT-NORD. Leer = Vorgabe des Geräts. */
@@ -77,7 +79,7 @@ object DeviceControlFormat {
         val d = display
         val m = mode
         c = when {
-            d != null -> c.copy(showPrice = "preis" in d, showCo2 = "co2" in d)
+            d != null -> c.copy(showPrice = "preis" in d, showCo2 = "co2" in d, showForecast = "prognose" in d)
             m != null -> c.copy(showPrice = m == "preis" || m == "strompreis", showCo2 = m == "co2")
             else -> c
         }
@@ -117,9 +119,13 @@ object DeviceControlFormat {
     fun render(control: DeviceControl): String = buildString {
         val c = control
         append("# Steuerung fuer alle WostAnzeigen (wird von der App geschrieben)\n")
-        append("# anzeige: Seiten im Wechsel (preis, co2); leer = Display aus\n")
+        append("# anzeige: Seiten im Wechsel (preis, co2, prognose); leer = Display aus\n")
         append("anzeige:")
-        val pages = listOfNotNull("preis".takeIf { c.showPrice }, "co2".takeIf { c.showCo2 })
+        val pages = listOfNotNull(
+            "preis".takeIf { c.showPrice },
+            "co2".takeIf { c.showCo2 },
+            "prognose".takeIf { c.showForecast },
+        )
         if (pages.isNotEmpty()) append(' ').append(pages.joinToString(", "))
         append('\n')
         append("# takt: Sekunden je Seite\n")
