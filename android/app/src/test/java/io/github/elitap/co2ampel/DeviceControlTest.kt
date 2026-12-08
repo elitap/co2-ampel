@@ -114,12 +114,16 @@ class DeviceControlTest {
             priceCheap = 12.5,
             priceExpensive = 28.0,
             surcharge = 14.25,
+            waitFrom = 1.5,
+            redFrom = 6.0,
         )
         val text = DeviceControlFormat.render(c)
         assertEquals(c, DeviceControlFormat.parse(text))
         assertTrue(text.contains("\nanzeige: preis, co2, prognose\n"))
         assertTrue(text.contains("\nnachtruhe: 21:15-7\n"))
         assertTrue(text.contains("\npreis_guenstig: 12.5\n"))
+        assertTrue(text.contains("\nwarten_ab: 1.5\n"))
+        assertTrue(text.contains("\nrot_ab: 6\n"))
     }
 
     @Test

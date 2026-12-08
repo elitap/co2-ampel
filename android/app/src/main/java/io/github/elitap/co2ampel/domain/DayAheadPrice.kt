@@ -50,6 +50,35 @@ data class DayAheadPrices(val bzn: String, val points: List<PricePoint>) {
     }
 }
 
+/**
+ * Handlungsempfehlung wie auf der WostAnzeige: grün = jetzt einschalten, orange = lieber warten,
+ * rot = nur das Nötigste. [savingsCt] ist, wie viel ct/kWh man spart, wenn man bis zum günstigsten
+ * Fenster ab jetzt wartet (der Aufschlag kürzt sich heraus). [window] null = heute kein Fenster mehr.
+ */
+data class Advice(val level: Level, val window: PriceWindow?, val savingsCt: Double, val now: Boolean)
+
+/** Ab [waitCt] ct/kWh Ersparnis orange, ab [redCt] rot; im günstigsten Fenster immer grün. */
+fun DayAheadPrices.advice(
+    now: Instant,
+    night: NightRest? = null,
+    zone: ZoneId = ZoneId.systemDefault(),
+    waitCt: Double = 2.0,
+    redCt: Double = 5.0,
+): Advice? {
+    val i = indexAt(now)
+    if (i < 0) return null
+    val quarter = Instant.ofEpochSecond(now.epochSecond - Math.floorMod(now.epochSecond, 900L))
+    val w = cheapestWindow(night = night, zone = zone, notBefore = quarter) ?: return Advice(Level.GREEN, null, 0.0, false)
+    val savings = ctPerKwh(points[i].eurPerMwh - w.avgEurPerMwh)
+    if (w.contains(now)) return Advice(Level.GREEN, w, savings, true)
+    val level = when {
+        savings >= redCt -> Level.RED
+        savings >= waitCt -> Level.YELLOW
+        else -> Level.GREEN
+    }
+    return Advice(level, w, savings, false)
+}
+
 /** Nachtruhe der WostAnzeige in Minuten ab Mitternacht (Ortszeit), [from] bis ausschließlich [to]. */
 data class NightRest(val from: Int, val to: Int) {
     fun contains(t: Instant, zone: ZoneId): Boolean {

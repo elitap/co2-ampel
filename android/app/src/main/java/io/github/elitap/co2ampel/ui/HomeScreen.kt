@@ -193,7 +193,8 @@ fun HomeScreen(
         hints.forEach { HintBox(stringResource(it)) }
 
         SectionTitle(stringResource(R.string.price_title))
-        PriceSection(biddingZoneFor(state.zone), state.prices, state.pricesLoading, now, state.nightRest)
+        PriceSection(biddingZoneFor(state.zone), state.prices, state.pricesLoading, now, state.nightRest,
+            state.waitCt, state.redCt)
 
         SectionTitle(stringResource(R.string.history_title))
         HistoryChart(points = state.history?.points.orEmpty(), thresholds = thresholds, now = now)

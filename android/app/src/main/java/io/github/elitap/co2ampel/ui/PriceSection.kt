@@ -35,7 +35,9 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.elitap.co2ampel.R
+import io.github.elitap.co2ampel.domain.Advice
 import io.github.elitap.co2ampel.domain.DayAheadPrices
+import io.github.elitap.co2ampel.domain.advice
 import io.github.elitap.co2ampel.domain.Level
 import io.github.elitap.co2ampel.domain.NightRest
 import io.github.elitap.co2ampel.domain.PriceWindow
@@ -65,7 +67,15 @@ private fun priceLevel(v: Double, min: Double, max: Double): Level {
 
 /** Abschnitt "Strompreis (Day-Ahead)" für die gewählte Zone. [bzn] null = Land mit mehreren Gebotszonen. */
 @Composable
-fun PriceSection(bzn: String?, prices: DayAheadPrices?, loading: Boolean, now: Instant, night: NightRest? = null) {
+fun PriceSection(
+    bzn: String?,
+    prices: DayAheadPrices?,
+    loading: Boolean,
+    now: Instant,
+    night: NightRest? = null,
+    waitCt: Double = 2.0,
+    redCt: Double = 5.0,
+) {
     val colors = LocalCo2Colors.current
     val muted = MaterialTheme.typography.bodyMedium
     when {
@@ -90,13 +100,11 @@ fun PriceSection(bzn: String?, prices: DayAheadPrices?, loading: Boolean, now: I
     val selEnd = points.getOrNull(selected + 1)?.start ?: sel.start.plusSeconds(900)
     val unit = stringResource(R.string.price_unit)
 
-    // Vormittags die günstigste Zeit des ganzen Tages, ab Mittag die günstigste der restlichen Stunden
-    // (wie auf der WostAnzeige).
-    val afternoon = now.atZone(zone).hour >= 12
-    val from = if (afternoon) Instant.ofEpochSecond(now.epochSecond - now.epochSecond % 900) else null
-    val cheap = p.cheapestWindow(night = night, zone = zone, notBefore = from)
+    // Empfehlung wie auf der WostAnzeige: günstigstes Fenster ab jetzt und was Warten spart.
+    val advice = p.advice(now, night, zone, waitCt, redCt)
+    val cheap = advice?.window
     Column(Modifier.fillMaxWidth()) {
-        if (cheap != null) CheapestBox(cheap, now, zone, afternoon)
+        if (advice != null) AdviceBox(advice, zone)
         Row(verticalAlignment = Alignment.Bottom) {
             Text(formatCt(sel.eurPerMwh), color = levelColor(priceLevel(sel.eurPerMwh, min, max)),
                 fontSize = 40.sp, fontWeight = FontWeight.Bold)
@@ -198,15 +206,20 @@ private fun PriceBars(
     }
 }
 
-/** Hervorgehobene Zeile "Am günstigsten heute: 13:00–15:00 Uhr". In dieser Zeit leuchtet die WostAnzeige grün. */
+/**
+ * Handlungsempfehlung wie auf der WostAnzeige: grün = jetzt einschalten, orange = lieber warten,
+ * rot = nur das Nötigste. Darunter die günstigste Zeit ab jetzt und was Warten spart.
+ */
 @Composable
-private fun CheapestBox(w: PriceWindow, now: Instant, zone: ZoneId, afternoon: Boolean) {
+private fun AdviceBox(a: Advice, zone: ZoneId) {
     val colors = LocalCo2Colors.current
-    val green = levelColor(Level.GREEN)
-    val state = when {
-        w.contains(now) -> stringResource(R.string.price_cheapest_now)
-        now.isBefore(w.start) -> ""
-        else -> stringResource(R.string.price_cheapest_past)
+    val w = a.window
+    val title = when {
+        w == null -> stringResource(R.string.advice_over)
+        a.now -> stringResource(R.string.advice_now)
+        a.level == Level.GREEN -> stringResource(R.string.advice_ok)
+        a.level == Level.YELLOW -> stringResource(R.string.advice_wait, formatClock(w.start, zone))
+        else -> stringResource(R.string.advice_red)
     }
     Column(
         Modifier
@@ -216,17 +229,22 @@ private fun CheapestBox(w: PriceWindow, now: Instant, zone: ZoneId, afternoon: B
             .background(colors.card)
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
-        Text(stringResource(if (afternoon) R.string.price_cheapest_next_title else R.string.price_cheapest_title), color = colors.fg, fontWeight = FontWeight.SemiBold)
-        Text(
-            stringResource(R.string.price_cheapest_time, formatClock(w.start, zone), formatClock(w.end, zone)),
-            color = green,
-            fontSize = 28.sp,
-            fontWeight = FontWeight.Bold,
-        )
-        Text(
-            stringResource(R.string.price_cheapest_avg, formatCt(w.avgEurPerMwh)) + state,
-            color = colors.muted,
-            style = MaterialTheme.typography.bodyMedium,
-        )
+        Text(title, color = levelColor(a.level), fontSize = 22.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        if (w != null) {
+            Text(stringResource(R.string.price_cheapest_title), color = colors.fg, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(top = 6.dp))
+            Text(
+                stringResource(R.string.price_cheapest_time, formatClock(w.start, zone), formatClock(w.end, zone)),
+                color = levelColor(Level.GREEN),
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            val avg = stringResource(R.string.price_cheapest_avg, formatCt(w.avgEurPerMwh))
+            val save = if (!a.now && a.savingsCt >= 0.05)
+                " " + stringResource(R.string.advice_savings, String.format(Locale.getDefault(), "%.1f", a.savingsCt))
+            else ""
+            Text(avg + save, color = colors.muted, style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }

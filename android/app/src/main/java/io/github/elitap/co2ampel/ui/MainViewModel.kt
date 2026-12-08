@@ -32,6 +32,9 @@ data class UiState(
     val pricesAt: java.time.Instant? = null,
     /** Nachtruhe aus geraete.yaml; null = keine oder (noch) nicht geladen. */
     val nightRest: NightRest? = null,
+    /** Schwellen der Empfehlung aus geraete.yaml (ct/kWh Ersparnis durchs Warten). */
+    val waitCt: Double = 2.0,
+    val redCt: Double = 5.0,
     val zones: List<Zone> = emptyList(),
     val loading: Boolean = false,
     val error: Boolean = false,
@@ -92,7 +95,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun loadNightRest() {
         val c = (runCatching { controlRepo.load(null) }.getOrNull() as? ControlResult.Loaded)?.control ?: return
-        _state.update { it.copy(nightRest = if (c.nightEnabled) NightRest(c.nightFrom, c.nightTo) else null) }
+        _state.update {
+            it.copy(
+                nightRest = if (c.nightEnabled) NightRest(c.nightFrom, c.nightTo) else null,
+                waitCt = c.waitFrom,
+                redCt = c.redFrom,
+            )
+        }
     }
 
     private suspend fun loadPrices(zone: String) {

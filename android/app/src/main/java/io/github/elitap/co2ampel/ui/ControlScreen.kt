@@ -204,6 +204,8 @@ fun ControlScreen(
                 NumberField(R.string.control_price_cheap, c.priceCheap) { onChange(c.copy(priceCheap = it)) }
                 NumberField(R.string.control_price_expensive, c.priceExpensive) { onChange(c.copy(priceExpensive = it)) }
             } else {
+                NumberField(R.string.control_wait_from, c.waitFrom) { onChange(c.copy(waitFrom = it ?: 2.0)) }
+                NumberField(R.string.control_red_from, c.redFrom) { onChange(c.copy(redFrom = it ?: 5.0)) }
                 Hint(R.string.control_price_auto)
             }
             NumberField(R.string.control_surcharge, c.surcharge) { onChange(c.copy(surcharge = it ?: 0.0)) }

@@ -117,7 +117,9 @@
     <string name="control_night_to">to</string>
     <string name="control_price">Price rating</string>
     <string name="control_price_own">Own price limits</string>
-    <string name="control_price_auto">Without own limits each hour is compared with the rest of the day: cheapest third green, most expensive third red.</string>
+    <string name="control_price_auto">Without own limits the light tells you what to do: green = switch on now, orange = better wait for the cheapest time, red = only what is necessary now. It depends on how much waiting saves.</string>
+    <string name="control_wait_from">Orange from savings (ct/kWh)</string>
+    <string name="control_red_from">Red from savings (ct/kWh)</string>
     <string name="control_price_cheap">Cheap up to (ct/kWh)</string>
     <string name="control_price_expensive">Expensive from (ct/kWh)</string>
     <string name="control_surcharge">Surcharge (ct/kWh)</string>
@@ -145,10 +147,13 @@
     <string name="price_loading">Loading electricity price …</string>
     <string name="price_missing">No electricity price available for this zone right now.</string>
     <string name="price_pick_subzone">This country has several bidding zones. Pick a sub-zone above to see the price (e.g. Italy North).</string>
-    <string name="price_cheapest_title">Cheapest today</string>
-    <string name="price_cheapest_next_title">Cheapest next</string>
+    <string name="advice_now">Switch on now</string>
+    <string name="advice_ok">Fine to use now</string>
+    <string name="advice_wait">Better wait until %1$s</string>
+    <string name="advice_red">Only what is necessary now</string>
+    <string name="advice_over">Fine now, nothing cheaper today</string>
+    <string name="advice_savings">Waiting saves %1$s ct/kWh.</string>
+    <string name="price_cheapest_title">Cheapest time</string>
     <string name="price_cheapest_time">%1$s–%2$s</string>
-    <string name="price_cheapest_avg">%1$s ct/kWh on average. The light shows green during this time.</string>
-    <string name="price_cheapest_now">" That is now!"</string>
-    <string name="price_cheapest_past">" (already over)"</string>
+    <string name="price_cheapest_avg">%1$s ct/kWh on average.</string>
 </resources>
