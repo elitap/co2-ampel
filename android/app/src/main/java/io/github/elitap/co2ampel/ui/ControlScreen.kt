@@ -103,8 +103,9 @@ fun ControlScreen(
             Heading(R.string.control_pages)
             CheckRow(R.string.control_page_price, c.showPrice) { onChange(c.copy(showPrice = it)) }
             CheckRow(R.string.control_page_co2, c.showCo2) { onChange(c.copy(showCo2 = it)) }
+            CheckRow(R.string.control_page_forecast, c.showForecast) { onChange(c.copy(showForecast = it)) }
             Hint(
-                if (!c.showPrice && !c.showCo2 && c.message.isBlank()) R.string.control_pages_off
+                if (!c.showPrice && !c.showCo2 && !c.showForecast && c.message.isBlank()) R.string.control_pages_off
                 else R.string.control_pages_help,
             )
             Text(stringResource(R.string.control_interval, c.interval))

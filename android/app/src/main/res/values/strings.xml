@@ -93,6 +93,7 @@
     <string name="control_pages">Display</string>
     <string name="control_page_price">Electricity price</string>
     <string name="control_page_co2">CO2 traffic light</string>
+    <string name="control_page_forecast">Best time (green power forecast)</string>
     <string name="control_pages_help">Each page fills the whole screen. The display rotates through the ticked pages and, while it is active, the message.</string>
     <string name="control_pages_off">Nothing ticked and no message: the display stays off.</string>
     <string name="control_interval">Change page every %1$d s</string>
@@ -104,7 +105,7 @@
     <string name="control_zone_it_nord">Northern Italy</string>
     <string name="control_message_until">Show only until</string>
     <string name="control_led">LED</string>
-    <string name="control_led_auto">Automatic: price rating</string>
+    <string name="control_led_auto">Automatic: green power forecast</string>
     <string name="control_led_green">Always green</string>
     <string name="control_led_yellow">Always yellow</string>
     <string name="control_led_red">Always red</string>

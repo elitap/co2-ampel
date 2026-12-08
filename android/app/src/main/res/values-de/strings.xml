@@ -93,6 +93,7 @@
     <string name="control_pages">Anzeige</string>
     <string name="control_page_price">Strompreis</string>
     <string name="control_page_co2">CO2-Ampel</string>
+    <string name="control_page_forecast">Beste Zeit (Ökostrom-Prognose)</string>
     <string name="control_pages_help">Jede Seite füllt den ganzen Bildschirm. Das Display wechselt zwischen den gewählten Seiten und, solange sie gilt, der Nachricht.</string>
     <string name="control_pages_off">Nichts gewählt und keine Nachricht: das Display bleibt aus.</string>
     <string name="control_interval">Seite wechselt alle %1$d s</string>
@@ -104,7 +105,7 @@
     <string name="control_zone_it_nord">Italien Nord</string>
     <string name="control_message_until">Nur anzeigen bis</string>
     <string name="control_led">LED</string>
-    <string name="control_led_auto">Automatisch: Preiseinschätzung</string>
+    <string name="control_led_auto">Automatisch: Ökostrom-Prognose</string>
     <string name="control_led_green">Immer grün</string>
     <string name="control_led_yellow">Immer gelb</string>
     <string name="control_led_red">Immer rot</string>
