@@ -93,7 +93,7 @@
     <string name="control_pages">Display</string>
     <string name="control_page_price">Electricity price</string>
     <string name="control_page_co2">CO2 traffic light</string>
-    <string name="control_page_forecast">Best time (green power forecast)</string>
+    <string name="control_page_forecast">Cheapest time</string>
     <string name="control_pages_help">Each page fills the whole screen. The display rotates through the ticked pages and, while it is active, the message.</string>
     <string name="control_pages_off">Nothing ticked and no message: the display stays off.</string>
     <string name="control_interval">Change page every %1$d s</string>
@@ -146,6 +146,7 @@
     <string name="price_missing">No electricity price available for this zone right now.</string>
     <string name="price_pick_subzone">This country has several bidding zones. Pick a sub-zone above to see the price (e.g. Italy North).</string>
     <string name="price_cheapest_title">Cheapest today</string>
+    <string name="price_cheapest_next_title">Cheapest next</string>
     <string name="price_cheapest_time">%1$s–%2$s</string>
     <string name="price_cheapest_avg">%1$s ct/kWh on average. The light shows green during this time.</string>
     <string name="price_cheapest_now">" That is now!"</string>

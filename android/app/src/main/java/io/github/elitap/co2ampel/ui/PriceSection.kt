@@ -90,9 +90,13 @@ fun PriceSection(bzn: String?, prices: DayAheadPrices?, loading: Boolean, now: I
     val selEnd = points.getOrNull(selected + 1)?.start ?: sel.start.plusSeconds(900)
     val unit = stringResource(R.string.price_unit)
 
-    val cheap = p.cheapestWindow(night = night, zone = zone)
+    // Vormittags die günstigste Zeit des ganzen Tages, ab Mittag die günstigste der restlichen Stunden
+    // (wie auf der WostAnzeige).
+    val afternoon = now.atZone(zone).hour >= 12
+    val from = if (afternoon) Instant.ofEpochSecond(now.epochSecond - now.epochSecond % 900) else null
+    val cheap = p.cheapestWindow(night = night, zone = zone, notBefore = from)
     Column(Modifier.fillMaxWidth()) {
-        if (cheap != null) CheapestBox(cheap, now, zone)
+        if (cheap != null) CheapestBox(cheap, now, zone, afternoon)
         Row(verticalAlignment = Alignment.Bottom) {
             Text(formatCt(sel.eurPerMwh), color = levelColor(priceLevel(sel.eurPerMwh, min, max)),
                 fontSize = 40.sp, fontWeight = FontWeight.Bold)
@@ -196,7 +200,7 @@ private fun PriceBars(
 
 /** Hervorgehobene Zeile "Am günstigsten heute: 13:00–15:00 Uhr". In dieser Zeit leuchtet die WostAnzeige grün. */
 @Composable
-private fun CheapestBox(w: PriceWindow, now: Instant, zone: ZoneId) {
+private fun CheapestBox(w: PriceWindow, now: Instant, zone: ZoneId, afternoon: Boolean) {
     val colors = LocalCo2Colors.current
     val green = levelColor(Level.GREEN)
     val state = when {
@@ -212,7 +216,7 @@ private fun CheapestBox(w: PriceWindow, now: Instant, zone: ZoneId) {
             .background(colors.card)
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
-        Text(stringResource(R.string.price_cheapest_title), color = colors.fg, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(if (afternoon) R.string.price_cheapest_next_title else R.string.price_cheapest_title), color = colors.fg, fontWeight = FontWeight.SemiBold)
         Text(
             stringResource(R.string.price_cheapest_time, formatClock(w.start, zone), formatClock(w.end, zone)),
             color = green,
