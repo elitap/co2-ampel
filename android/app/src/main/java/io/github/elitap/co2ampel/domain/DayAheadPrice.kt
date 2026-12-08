@@ -22,7 +22,12 @@ data class DayAheadPrices(val bzn: String, val points: List<PricePoint>) {
      * und schaltet in diesem Fenster die Ampel auf grün.
      * Fenster, die in die Nachtruhe [night] reichen, zählen nicht: dann sind LED und Display aus.
      */
-    fun cheapestWindow(seconds: Long = 2 * 3600, night: NightRest? = null, zone: ZoneId = ZoneId.systemDefault()): PriceWindow? {
+    fun cheapestWindow(
+        seconds: Long = 2 * 3600,
+        night: NightRest? = null,
+        zone: ZoneId = ZoneId.systemDefault(),
+        notBefore: Instant? = null,
+    ): PriceWindow? {
         var best: PriceWindow? = null
         for (i in points.indices) {
             val end = points[i].start.plusSeconds(seconds)
@@ -37,6 +42,7 @@ data class DayAheadPrices(val bzn: String, val points: List<PricePoint>) {
             val lastEnd = points.getOrNull(j)?.start ?: points.last().start.plusSeconds(900)
             if (lastEnd.isBefore(end)) break
             if (inNight) continue
+            if (notBefore != null && points[i].start.isBefore(notBefore)) continue
             val avg = sum / (j - i)
             if (best == null || avg < best.avgEurPerMwh - 1e-4) best = PriceWindow(points[i].start, end, avg)
         }

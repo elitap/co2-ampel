@@ -68,4 +68,13 @@ class DayAheadPriceTest {
         assertEquals(Instant.ofEpochSecond(12 * 3600L), w.start)
         assertEquals(10.0, w.avgEurPerMwh, 1e-9)
     }
+
+    @Test
+    fun cheapestNotBeforeSkipsEarlierWindows() {
+        // 12-14 Uhr am billigsten, 18-20 Uhr am zweitbilligsten; ab 15 Uhr zählt nur noch 18 Uhr
+        val prices = (0 until 96).map { q -> val h = q / 4; if (h == 12 || h == 13) 5.0 else if (h == 18 || h == 19) 20.0 else 50.0 }
+        val p = DayAheadPrices("AT", prices.mapIndexed { q, v -> PricePoint(Instant.ofEpochSecond(q * 900L), v) })
+        val w = p.cheapestWindow(7200, null, ZoneOffset.UTC, Instant.ofEpochSecond(15 * 3600L))!!
+        assertEquals(Instant.ofEpochSecond(18 * 3600L), w.start)
+    }
 }
