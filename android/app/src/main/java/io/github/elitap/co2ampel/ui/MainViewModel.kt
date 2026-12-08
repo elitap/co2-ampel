@@ -4,11 +4,14 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.elitap.co2ampel.data.Co2Repository
+import io.github.elitap.co2ampel.data.ControlResult
+import io.github.elitap.co2ampel.data.DeviceControlRepository
 import io.github.elitap.co2ampel.data.LatestResult
 import io.github.elitap.co2ampel.data.PriceRepository
 import io.github.elitap.co2ampel.data.SettingsStore
 import io.github.elitap.co2ampel.domain.DayAheadPrices
 import io.github.elitap.co2ampel.domain.History
+import io.github.elitap.co2ampel.domain.NightRest
 import io.github.elitap.co2ampel.domain.Zone
 import io.github.elitap.co2ampel.domain.biddingZoneFor
 import io.github.elitap.co2ampel.widget.updateAllWidgets
@@ -27,6 +30,8 @@ data class UiState(
     val prices: DayAheadPrices? = null,
     val pricesLoading: Boolean = false,
     val pricesAt: java.time.Instant? = null,
+    /** Nachtruhe aus geraete.yaml; null = keine oder (noch) nicht geladen. */
+    val nightRest: NightRest? = null,
     val zones: List<Zone> = emptyList(),
     val loading: Boolean = false,
     val error: Boolean = false,
@@ -36,6 +41,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = Co2Repository(app)
     private val settings = SettingsStore(app)
     private val priceRepo = PriceRepository()
+    private val controlRepo = DeviceControlRepository()
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
 
@@ -63,6 +69,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             loadHistory(_state.value.zone)
             loadPrices(_state.value.zone)
+            loadNightRest()
             runCatching { updateAllWidgets(getApplication()) }
         }
     }
@@ -81,6 +88,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun loadHistory(zone: String) {
         val history = runCatching { repo.history(zone) }.getOrNull()
         _state.update { if (it.zone == zone) it.copy(history = history) else it }
+    }
+
+    private suspend fun loadNightRest() {
+        val c = (runCatching { controlRepo.load(null) }.getOrNull() as? ControlResult.Loaded)?.control ?: return
+        _state.update { it.copy(nightRest = if (c.nightEnabled) NightRest(c.nightFrom, c.nightTo) else null) }
     }
 
     private suspend fun loadPrices(zone: String) {

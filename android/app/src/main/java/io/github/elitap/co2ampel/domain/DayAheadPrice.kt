@@ -1,6 +1,7 @@
 package io.github.elitap.co2ampel.domain
 
 import java.time.Instant
+import java.time.ZoneId
 
 /** Day-Ahead-Börsenpreis einer Gebotszone (Energy-Charts), Preise in EUR/MWh. */
 data class PricePoint(val start: Instant, val eurPerMwh: Double)
@@ -19,20 +20,37 @@ data class DayAheadPrices(val bzn: String, val points: List<PricePoint>) {
      * Günstigstes zusammenhängendes Fenster von [seconds] Sekunden in den geladenen Preisen (Mittelwert),
      * bei Gleichstand das frühere. Dieselbe Rechnung macht die WostAnzeige (strompreisGuenstigstePhase)
      * und schaltet in diesem Fenster die Ampel auf grün.
+     * Fenster, die in die Nachtruhe [night] reichen, zählen nicht: dann sind LED und Display aus.
      */
-    fun cheapestWindow(seconds: Long = 2 * 3600): PriceWindow? {
+    fun cheapestWindow(seconds: Long = 2 * 3600, night: NightRest? = null, zone: ZoneId = ZoneId.systemDefault()): PriceWindow? {
         var best: PriceWindow? = null
         for (i in points.indices) {
             val end = points[i].start.plusSeconds(seconds)
             var j = i
             var sum = 0.0
-            while (j < points.size && points[j].start.isBefore(end)) { sum += points[j].eurPerMwh; j++ }
+            var inNight = false
+            while (j < points.size && points[j].start.isBefore(end)) {
+                sum += points[j].eurPerMwh
+                if (night != null && night.contains(points[j].start, zone)) inNight = true
+                j++
+            }
             val lastEnd = points.getOrNull(j)?.start ?: points.last().start.plusSeconds(900)
             if (lastEnd.isBefore(end)) break
+            if (inNight) continue
             val avg = sum / (j - i)
             if (best == null || avg < best.avgEurPerMwh - 1e-4) best = PriceWindow(points[i].start, end, avg)
         }
         return best
+    }
+}
+
+/** Nachtruhe der WostAnzeige in Minuten ab Mitternacht (Ortszeit), [from] bis ausschließlich [to]. */
+data class NightRest(val from: Int, val to: Int) {
+    fun contains(t: Instant, zone: ZoneId): Boolean {
+        if (from == to) return false
+        val lt = t.atZone(zone)
+        val m = lt.hour * 60 + lt.minute
+        return if (from > to) m >= from || m < to else m >= from && m < to
     }
 }
 

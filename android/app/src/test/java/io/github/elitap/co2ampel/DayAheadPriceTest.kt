@@ -4,11 +4,13 @@ import io.github.elitap.co2ampel.data.PriceRepository
 import io.github.elitap.co2ampel.domain.biddingZoneFor
 import io.github.elitap.co2ampel.domain.ctPerKwh
 import io.github.elitap.co2ampel.domain.DayAheadPrices
+import io.github.elitap.co2ampel.domain.NightRest
 import io.github.elitap.co2ampel.domain.PricePoint
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.Instant
+import java.time.ZoneOffset
 
 class DayAheadPriceTest {
     @Test
@@ -54,5 +56,16 @@ class DayAheadPriceTest {
         assertEquals(5.0, w.avgEurPerMwh, 1e-9)
         // zu wenige Daten für 2 Stunden
         assertNull(DayAheadPrices("AT", p.points.take(4)).cheapestWindow(7200))
+    }
+
+    @Test
+    fun cheapestSkipsNightRest() {
+        // 24 Stunden ab Mitternacht UTC, stündlich; 22-24 Uhr am billigsten, 12-14 Uhr am zweitbilligsten
+        val prices = (0 until 24).map { h -> if (h >= 22) 1.0 else if (h == 12 || h == 13) 10.0 else 50.0 }
+        val p = DayAheadPrices("AT", prices.mapIndexed { h, v -> PricePoint(Instant.ofEpochSecond(h * 3600L), v) })
+        assertEquals(Instant.ofEpochSecond(22 * 3600L), p.cheapestWindow(7200, null, ZoneOffset.UTC)!!.start)
+        val w = p.cheapestWindow(7200, NightRest(22 * 60, 6 * 60), ZoneOffset.UTC)!!
+        assertEquals(Instant.ofEpochSecond(12 * 3600L), w.start)
+        assertEquals(10.0, w.avgEurPerMwh, 1e-9)
     }
 }

@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import io.github.elitap.co2ampel.R
 import io.github.elitap.co2ampel.domain.DayAheadPrices
 import io.github.elitap.co2ampel.domain.Level
+import io.github.elitap.co2ampel.domain.NightRest
 import io.github.elitap.co2ampel.domain.PriceWindow
 import io.github.elitap.co2ampel.domain.ctPerKwh
 import io.github.elitap.co2ampel.domain.formatClock
@@ -64,7 +65,7 @@ private fun priceLevel(v: Double, min: Double, max: Double): Level {
 
 /** Abschnitt "Strompreis (Day-Ahead)" für die gewählte Zone. [bzn] null = Land mit mehreren Gebotszonen. */
 @Composable
-fun PriceSection(bzn: String?, prices: DayAheadPrices?, loading: Boolean, now: Instant) {
+fun PriceSection(bzn: String?, prices: DayAheadPrices?, loading: Boolean, now: Instant, night: NightRest? = null) {
     val colors = LocalCo2Colors.current
     val muted = MaterialTheme.typography.bodyMedium
     when {
@@ -89,7 +90,7 @@ fun PriceSection(bzn: String?, prices: DayAheadPrices?, loading: Boolean, now: I
     val selEnd = points.getOrNull(selected + 1)?.start ?: sel.start.plusSeconds(900)
     val unit = stringResource(R.string.price_unit)
 
-    val cheap = p.cheapestWindow()
+    val cheap = p.cheapestWindow(night = night, zone = zone)
     Column(Modifier.fillMaxWidth()) {
         if (cheap != null) CheapestBox(cheap, now, zone)
         Row(verticalAlignment = Alignment.Bottom) {
