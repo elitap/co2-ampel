@@ -31,6 +31,10 @@ data class DeviceControl(
     val priceExpensive: Double? = null,
     /** ct/kWh, die zum Börsenpreis dazukommen (Netz, Steuern). */
     val surcharge: Double = 0.0,
+    /** Ohne eigene Grenzen: ab so viel ct/kWh Ersparnis durchs Warten orange ("lieber warten"). */
+    val waitFrom: Double = 2.0,
+    /** Ab so viel ct/kWh Ersparnis rot ("nur das Nötigste"). */
+    val redFrom: Double = 5.0,
 )
 
 /**
@@ -74,6 +78,8 @@ object DeviceControlFormat {
                 "preis_guenstig" -> c = c.copy(priceCheap = number(v))
                 "preis_teuer" -> c = c.copy(priceExpensive = number(v))
                 "aufschlag" -> c = c.copy(surcharge = number(v) ?: 0.0)
+                "warten_ab" -> c = c.copy(waitFrom = number(v) ?: 2.0)
+                "rot_ab" -> c = c.copy(redFrom = number(v) ?: 5.0)
             }
         }
         val d = display
@@ -162,6 +168,9 @@ object DeviceControlFormat {
         append('\n')
         append("# aufschlag: ct/kWh zum Boersenpreis dazu (Netz, Steuern)\n")
         append("aufschlag: ").append(num(c.surcharge)).append('\n')
+        append("# warten_ab / rot_ab: ohne eigene Grenzen spart Warten so viele ct/kWh -> orange / rot\n")
+        append("warten_ab: ").append(num(c.waitFrom)).append('\n')
+        append("rot_ab: ").append(num(c.redFrom)).append('\n')
     }
 
     /** "22" oder "22:30" für Minuten ab Mitternacht. */

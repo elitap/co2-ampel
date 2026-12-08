@@ -4,10 +4,13 @@ import io.github.elitap.co2ampel.data.PriceRepository
 import io.github.elitap.co2ampel.domain.biddingZoneFor
 import io.github.elitap.co2ampel.domain.ctPerKwh
 import io.github.elitap.co2ampel.domain.DayAheadPrices
+import io.github.elitap.co2ampel.domain.Level
+import io.github.elitap.co2ampel.domain.advice
 import io.github.elitap.co2ampel.domain.NightRest
 import io.github.elitap.co2ampel.domain.PricePoint
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
 import java.time.ZoneOffset
@@ -76,5 +79,36 @@ class DayAheadPriceTest {
         val p = DayAheadPrices("AT", prices.mapIndexed { q, v -> PricePoint(Instant.ofEpochSecond(q * 900L), v) })
         val w = p.cheapestWindow(7200, null, ZoneOffset.UTC, Instant.ofEpochSecond(15 * 3600L))!!
         assertEquals(Instant.ofEpochSecond(18 * 3600L), w.start)
+    }
+
+    @Test
+    fun adviceByWaitingSavings() {
+        // 10 Uhr 80 EUR/MWh, 12-14 Uhr 20 (Warten spart 6 ct), 18-20 Uhr 60, sonst 70
+        val prices = (0 until 96).map { q ->
+            when (q / 4) { 10 -> 80.0; 12, 13 -> 20.0; 18, 19 -> 60.0; else -> 70.0 }
+        }
+        val p = DayAheadPrices("AT", prices.mapIndexed { q, v -> PricePoint(Instant.ofEpochSecond(q * 900L), v) })
+        fun at(h: Int, m: Int = 0) = Instant.ofEpochSecond(h * 3600L + m * 60L)
+
+        val red = p.advice(at(10, 7), null, ZoneOffset.UTC)!!
+        assertEquals(Level.RED, red.level)
+        assertEquals(at(12), red.window!!.start)
+        assertEquals(6.0, red.savingsCt, 1e-9)
+        // 11 Uhr: 70 -> 20 spart 5 ct, genau die Grenze für rot
+        assertEquals(Level.RED, p.advice(at(11), null, ZoneOffset.UTC)!!.level)
+        // mit höherer Grenze orange
+        assertEquals(Level.YELLOW, p.advice(at(11), null, ZoneOffset.UTC, 2.0, 5.5)!!.level)
+        // im Fenster grün und "jetzt"
+        val now = p.advice(at(12, 30), null, ZoneOffset.UTC)!!
+        assertEquals(Level.GREEN, now.level)
+        assertTrue(now.now)
+        // 15 Uhr: nächstes Fenster 18 Uhr (60), 70 -> 60 spart nur 1 ct: grün
+        val ok = p.advice(at(15), null, ZoneOffset.UTC)!!
+        assertEquals(Level.GREEN, ok.level)
+        assertEquals(at(18), ok.window!!.start)
+        // 23 Uhr: kein 2-Stunden-Fenster mehr, grün ohne Fenster
+        val over = p.advice(at(23), null, ZoneOffset.UTC)!!
+        assertEquals(Level.GREEN, over.level)
+        assertNull(over.window)
     }
 }
