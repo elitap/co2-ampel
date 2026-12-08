@@ -60,9 +60,9 @@ class DayAheadPriceTest {
 
     @Test
     fun cheapestSkipsNightRest() {
-        // 24 Stunden ab Mitternacht UTC, stündlich; 22-24 Uhr am billigsten, 12-14 Uhr am zweitbilligsten
-        val prices = (0 until 24).map { h -> if (h >= 22) 1.0 else if (h == 12 || h == 13) 10.0 else 50.0 }
-        val p = DayAheadPrices("AT", prices.mapIndexed { h, v -> PricePoint(Instant.ofEpochSecond(h * 3600L), v) })
+        // 96 Viertelstunden ab Mitternacht UTC; 22-24 Uhr am billigsten, 12-14 Uhr am zweitbilligsten
+        val prices = (0 until 96).map { q -> val h = q / 4; if (h >= 22) 1.0 else if (h == 12 || h == 13) 10.0 else 50.0 }
+        val p = DayAheadPrices("AT", prices.mapIndexed { q, v -> PricePoint(Instant.ofEpochSecond(q * 900L), v) })
         assertEquals(Instant.ofEpochSecond(22 * 3600L), p.cheapestWindow(7200, null, ZoneOffset.UTC)!!.start)
         val w = p.cheapestWindow(7200, NightRest(22 * 60, 6 * 60), ZoneOffset.UTC)!!
         assertEquals(Instant.ofEpochSecond(12 * 3600L), w.start)
