@@ -1,6 +1,6 @@
 # Steuerung fuer alle WostAnzeigen (wird von der App geschrieben)
-# anzeige: Seiten im Wechsel (preis, co2); leer = Display aus
-anzeige: preis, co2
+# anzeige: Seiten im Wechsel (preis, co2, prognose); leer = Display aus
+anzeige: preis, co2, prognose
 # takt: Sekunden je Seite
 takt: 3
 # zone: Land fuer Preis und CO2 (AT, DE, CH, IT-NORD); auto = Vorgabe des Geraets
