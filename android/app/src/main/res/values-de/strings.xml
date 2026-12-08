@@ -145,4 +145,9 @@
     <string name="price_loading">Strompreis wird geladen …</string>
     <string name="price_missing">Für diese Zone ist gerade kein Strompreis verfügbar.</string>
     <string name="price_pick_subzone">Dieses Land hat mehrere Gebotszonen. Für den Strompreis bitte oben eine Teilzone wählen (z. B. Italien Nord).</string>
+    <string name="price_cheapest_title">Am günstigsten heute</string>
+    <string name="price_cheapest_time">%1$s–%2$s Uhr</string>
+    <string name="price_cheapest_avg">Im Schnitt %1$s ct/kWh. In dieser Zeit leuchtet die Ampel grün.</string>
+    <string name="price_cheapest_now">" Das ist jetzt!"</string>
+    <string name="price_cheapest_past">" (schon vorbei)"</string>
 </resources>

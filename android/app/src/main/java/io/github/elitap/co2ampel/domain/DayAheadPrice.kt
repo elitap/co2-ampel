@@ -14,6 +14,30 @@ data class DayAheadPrices(val bzn: String, val points: List<PricePoint>) {
         }
         return -1
     }
+
+    /**
+     * Günstigstes zusammenhängendes Fenster von [seconds] Sekunden in den geladenen Preisen (Mittelwert),
+     * bei Gleichstand das frühere. Dieselbe Rechnung macht die WostAnzeige (strompreisGuenstigstePhase)
+     * und schaltet in diesem Fenster die Ampel auf grün.
+     */
+    fun cheapestWindow(seconds: Long = 2 * 3600): PriceWindow? {
+        var best: PriceWindow? = null
+        for (i in points.indices) {
+            val end = points[i].start.plusSeconds(seconds)
+            var j = i
+            var sum = 0.0
+            while (j < points.size && points[j].start.isBefore(end)) { sum += points[j].eurPerMwh; j++ }
+            val lastEnd = points.getOrNull(j)?.start ?: points.last().start.plusSeconds(900)
+            if (lastEnd.isBefore(end)) break
+            val avg = sum / (j - i)
+            if (best == null || avg < best.avgEurPerMwh - 1e-4) best = PriceWindow(points[i].start, end, avg)
+        }
+        return best
+    }
+}
+
+data class PriceWindow(val start: Instant, val end: Instant, val avgEurPerMwh: Double) {
+    fun contains(t: Instant) = !t.isBefore(start) && t.isBefore(end)
 }
 
 /** EUR/MWh in ct/kWh (Faktor 1/10). */
