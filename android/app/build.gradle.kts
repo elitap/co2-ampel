@@ -19,8 +19,8 @@ android {
         applicationId = "io.github.elitap.co2ampel"
         minSdk = 26
         targetSdk = 37
-        versionCode = 7
-        versionName = "1.4.0"
+        versionCode = 8
+        versionName = "1.5.0"
         // Datenquelle: GitHub Pages dieses Repos (nur HTTPS)
         buildConfigField("String", "DATA_BASE_URL", "\"https://elitap.github.io/co2-ampel/\"")
         // Steuerdatei der WostAnzeigen (GitHub-Contents-API, Schreiben nur mit Schlüssel)

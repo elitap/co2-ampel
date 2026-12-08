@@ -135,4 +135,14 @@
     <string name="control_token_save">Schlüssel speichern</string>
     <string name="control_token_set">Auf diesem Gerät ist ein Schlüssel gespeichert.</string>
     <string name="control_token_clear">Schlüssel löschen</string>
+    <string name="price_title">Strompreis (Day-Ahead)</string>
+    <string name="price_unit">ct/kWh</string>
+    <string name="price_now">Jetzt, %1$s–%2$s</string>
+    <string name="price_at">%1$s–%2$s</string>
+    <string name="price_range">Tiefster %1$s ct (%2$s), höchster %3$s ct (%4$s)</string>
+    <string name="price_note">Börsenpreis der Gebotszone %1$s, ohne Netzentgelte, Abgaben und Steuern. Quelle: Energy-Charts (Fraunhofer ISE). Antippen oder ziehen zeigt einzelne Zeiten.</string>
+    <string name="price_chart_description">Day-Ahead-Preise von %1$s bis %2$s ct pro kWh</string>
+    <string name="price_loading">Strompreis wird geladen …</string>
+    <string name="price_missing">Für diese Zone ist gerade kein Strompreis verfügbar.</string>
+    <string name="price_pick_subzone">Dieses Land hat mehrere Gebotszonen. Für den Strompreis bitte oben eine Teilzone wählen (z. B. Italien Nord).</string>
 </resources>

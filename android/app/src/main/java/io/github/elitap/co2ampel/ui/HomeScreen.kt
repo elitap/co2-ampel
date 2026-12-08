@@ -53,6 +53,7 @@ import io.github.elitap.co2ampel.domain.Snapshot
 import io.github.elitap.co2ampel.domain.Thresholds
 import io.github.elitap.co2ampel.domain.ZoneReading
 import io.github.elitap.co2ampel.domain.ageOf
+import io.github.elitap.co2ampel.domain.biddingZoneFor
 import io.github.elitap.co2ampel.domain.formatDayClock
 import io.github.elitap.co2ampel.domain.formatValue
 import io.github.elitap.co2ampel.domain.hintFor
@@ -190,6 +191,9 @@ fun HomeScreen(
             if (state.latest == null && state.error) add(R.string.hint_error)
         }
         hints.forEach { HintBox(stringResource(it)) }
+
+        SectionTitle(stringResource(R.string.price_title))
+        PriceSection(biddingZoneFor(state.zone), state.prices, state.pricesLoading, now)
 
         SectionTitle(stringResource(R.string.history_title))
         HistoryChart(points = state.history?.points.orEmpty(), thresholds = thresholds, now = now)
