@@ -242,7 +242,7 @@ private fun AdviceBox(a: Advice, zone: ZoneId) {
             )
             val avg = stringResource(R.string.price_cheapest_avg, formatCt(w.avgEurPerMwh))
             val save = if (!a.now && a.savingsCt >= 0.05)
-                " " + stringResource(R.string.advice_savings, String.format(Locale.getDefault(), "%.1f", a.savingsCt))
+                " " + stringResource(R.string.advice_savings, formatCt(a.savingsCt * 10))
             else ""
             Text(avg + save, color = colors.muted, style = MaterialTheme.typography.bodyMedium)
         }
