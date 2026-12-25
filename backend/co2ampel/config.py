@@ -85,10 +85,12 @@ class Config:
     max_stale_hours: float = 3
     stale_after_hours: float = 4
     min_tech_coverage: float = 0.5
+    min_flow_coverage: float = 0.5
     significant_share: float = 0.05
     ec_base_url: str = "https://api.energy-charts.info"
     ec_budget_seconds: float = 540
     ec_bootstrap_budget_seconds: float = 1500
+    ec_max_consecutive_failures: int = 3
     entsoe_base_url: str = "https://web-api.tp.entsoe.eu/api"
     entsoe_budget_seconds: float = 240
     external_intensity: dict[str, float] = field(default_factory=dict)
@@ -98,6 +100,7 @@ class Config:
     apg_enabled: bool = False
     apg_base_url: str = "https://transparency.apg.at"
     bidding: tuple[SplitCountry, ...] = ()
+    borders: tuple[tuple[str, str], ...] = ()  # Ländergrenzen ohne die Länder aus bidding
 
     @property
     def sub_zones(self) -> list[Zone]:
@@ -177,6 +180,7 @@ def load_config(config_dir: Path = DEFAULT_CONFIG_DIR) -> Config:
         raise ConfigError("traffic_light: 0 < green_below <= red_above verletzt")
 
     bidding = _load_bidding(config_dir / "bidding_zones.yaml", set(codes), set(external.values()))
+    borders = _load_borders(zones_raw, set(codes), set(external.values()), {s.country for s in bidding})
 
     pl = st_raw.get("plausibility", {})
     ec = st_raw.get("energy_charts", {})
@@ -201,10 +205,12 @@ def load_config(config_dir: Path = DEFAULT_CONFIG_DIR) -> Config:
         max_stale_hours=float(st_raw.get("max_stale_hours", 3)),
         stale_after_hours=float(st_raw.get("stale_after_hours", 4)),
         min_tech_coverage=float(st_raw.get("min_tech_coverage", 0.5)),
+        min_flow_coverage=float(st_raw.get("min_flow_coverage", 0.5)),
         significant_share=float(st_raw.get("significant_share", 0.05)),
         ec_base_url=str(ec.get("base_url", "https://api.energy-charts.info")),
         ec_budget_seconds=float(ec.get("budget_seconds", 540)),
         ec_bootstrap_budget_seconds=float(ec.get("bootstrap_budget_seconds", 1500)),
+        ec_max_consecutive_failures=int(ec.get("max_consecutive_failures", 3)),
         entsoe_base_url=str(en.get("base_url", "https://web-api.tp.entsoe.eu/api")),
         entsoe_budget_seconds=float(en.get("budget_seconds", 240)),
         external_intensity={str(k): float(v) for k, v in (ext.get("zones") or {}).items()},
@@ -214,7 +220,23 @@ def load_config(config_dir: Path = DEFAULT_CONFIG_DIR) -> Config:
         apg_enabled=bool((st_raw.get("apg") or {}).get("enabled", False)),
         apg_base_url=str((st_raw.get("apg") or {}).get("base_url", "https://transparency.apg.at")),
         bidding=bidding,
+        borders=borders,
     )
+
+
+def _load_borders(raw: dict[str, Any], zone_codes: set[str], external_codes: set[str],
+                  bidding_countries: set[str]) -> tuple[tuple[str, str], ...]:
+    out: set[tuple[str, str]] = set()
+    for x, y in raw.get("borders") or []:
+        a, b = sorted((str(x), str(y)))
+        if a == b or not {a, b} <= zone_codes | external_codes or not {a, b} & zone_codes:
+            raise ConfigError(f"zones.yaml: Grenze {a}-{b} unbekannt")
+        if {a, b} & bidding_countries:
+            raise ConfigError(f"zones.yaml: Grenze {a}-{b} gehört in bidding_zones.yaml")
+        if (a, b) in out:
+            raise ConfigError(f"zones.yaml: Grenze {a}-{b} doppelt")
+        out.add((a, b))
+    return tuple(sorted(out))
 
 
 def _load_bidding(path: Path, zone_codes: set[str], external_codes: set[str]) -> tuple[SplitCountry, ...]:

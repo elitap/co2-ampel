@@ -14,6 +14,9 @@ stale_after_hours: 4
 # Eine Zone gilt zu einem Zeitpunkt als "gemessen", wenn mindestens dieser Anteil ihrer
 # (in den letzten 24 h gemeldeten) Erzeugungstechnologien einen Wert hat.
 min_tech_coverage: 0.5
+# Mindestanteil der Grenzen einer Zone (zones.yaml, bidding_zones.yaml) mit Flussdaten. Darunter fehlen
+# die Importe weitgehend, der Wert gilt dann nur als "estimated".
+min_flow_coverage: 0.5
 # Anteil an der Erzeugung, ab dem lückengefüllte Technologien / Importe das Qualitätsflag prägen.
 significant_share: 0.05
 
@@ -31,6 +34,8 @@ energy_charts:
   budget_seconds: 540
   # Erster Lauf ohne Cache: größeres Budget, damit alle Länder einmal abgefragt werden.
   bootstrap_budget_seconds: 1500
+  # Nach so vielen Fehlschlägen in Folge gilt die API als ausgefallen, der Rest wird übersprungen.
+  max_consecutive_failures: 3
 
 entsoe:
   base_url: https://web-api.tp.entsoe.eu/api

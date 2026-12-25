@@ -10,6 +10,8 @@ Regelwerk je Zone, Technologie und Zeitschritt (in dieser Reihenfolge):
 Eine Zone gilt in einem Zeitschritt als vorhanden, wenn mindestens min_tech_coverage ihrer aktiven
 Technologien über die Stufen 1–3 (bzw. 1–4 für "stale") belegt sind; sonst ist sie "unknown".
 Flüsse analog: Energy-Charts (Mittel beider Seiten) -> ENTSO-E A11 -> letzter Wert <= 3 h.
+Haben weniger als min_flow_coverage der konfigurierten Grenzen einer Zone Flussdaten, fehlen ihre Importe
+weitgehend: Die Zone gilt dann höchstens als "estimated".
 """
 
 from __future__ import annotations
@@ -68,6 +70,8 @@ class Assembler:
         max_stale: timedelta,
         min_coverage: float,
         significant_share: float,
+        borders: Iterable[tuple[str, str]] = (),
+        min_flow_coverage: float = 0.5,
     ) -> None:
         self.data = data
         self.zones = list(zones)
@@ -82,6 +86,11 @@ class Assembler:
             self._ec[z] = {k: _Lookup(v) for k, v in ec.items()}
             self._actual[z] = {k: _Lookup(_merge(ec.get(k), en.get(k))) for k in set(ec) | set(en)}
         self._flows = self._build_flows()
+        self.min_flow_coverage = min_flow_coverage
+        self._borders: dict[str, list[tuple[str, str]]] = {}
+        for x, y in borders:
+            for z in (x, y):
+                self._borders.setdefault(z, []).append((x, y) if x < y else (y, x))
 
     # ------------------------------------------------------------------ Erzeugung
 
@@ -204,5 +213,10 @@ class Assembler:
                 unknown.append(z)
             else:
                 zones[z] = zs
+        flows = self.flow_step(t)
+        for z, zs in zones.items():
+            borders = self._borders.get(z, [])
+            if borders and sum(b in flows for b in borders) / len(borders) < self.min_flow_coverage:
+                zs.quality = Quality.worst(zs.quality, Quality.ESTIMATED)
         unknown_intensity = {z: last_known[z] for z in unknown if z in last_known}
-        return StepInput(t, zones, self.flow_step(t), unknown_intensity), unknown
+        return StepInput(t, zones, flows, unknown_intensity), unknown

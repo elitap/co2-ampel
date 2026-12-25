@@ -17,7 +17,7 @@ Details und Begründungen stehen in `docs/DECISIONS.md`. Bitte dort nachlesen, b
   - `validation.py` – erzeugt `docs/VALIDATION.md`
   - `emcompare.py` – Vergleich mit Electricity Maps, nur intern
   - `config/` – YAML-Konfiguration:
-    - `zones.yaml` – Zonen und externe Regionen
+    - `zones.yaml` – Zonen, externe Regionen und Ländergrenzen (`borders`)
     - `bidding_zones.yaml` – Gebotszonen
   - Unter Windows braucht `zoneinfo` das Paket `tzdata` (ist Abhängigkeit).
     - `emission_factors.yaml` – Emissionsfaktoren und Technologie-Zuordnung
@@ -68,6 +68,7 @@ python -m co2ampel run --out ../public --previous-url https://elitap.github.io/c
   - nur Länder, keine Gebotszonen
   - Daten mit 1–4 h Verzug
   - `public_power` für DK und UA liefert 404, UK-Daten sind unvollständig (GB ist deshalb extern)
+  - fällt gelegentlich länger aus (HTTP 503, ab 23.12.2026 über einen Tag); dann liefert ENTSO-E Erzeugung und Flüsse
   - `cbpf` liefert am aktuellen Rand Platzhalter `0.0` statt `null`; sie werden abgeschnitten
 - **ENTSO-E:**
   - Token ist gesetzt (Secret `ENTSOE_API_TOKEN`). Gebotszonen sind aktiv (NO, SE, IT; DK siehe offene Punkte).

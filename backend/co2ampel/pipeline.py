@@ -6,13 +6,13 @@ import json
 import logging
 import threading
 import time
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from .bidding import aggregate_countries, apply_split, fetch_split
+from .bidding import aggregate_countries, all_edges, apply_split, border_eic, fetch_split, sum_parts
 from .cache import CacheEntry, EcCache
 from .config import Config, SplitCountry, Zone
 from .gapfill import Assembler, SourceData
@@ -132,11 +132,15 @@ def fetch_energy_charts(cfg: Config, cache: EcCache, now: datetime, bootstrap: b
         client = ec.EnergyChartsClient(http_factory(), cfg.ec_base_url)
         budget = Budget(budget_s)
         res: list[ec.FetchOutcome] = []
+        failures = 0  # Fehlschläge in Folge
         for c in plan:
-            if budget.exhausted():
+            if budget.exhausted() or failures >= cfg.ec_max_consecutive_failures:
                 res.append(ec.FetchOutcome(c, endpoint, "skipped"))
                 continue
             res.append(client.fetch(endpoint, c, start, end, budget))
+            failures = failures + 1 if res[-1].status == "failed" else 0
+            if failures == cfg.ec_max_consecutive_failures:
+                log.warning("Energy-Charts %s: %d Fehlschläge in Folge, Rest wird übersprungen", endpoint, failures)
         outcomes[endpoint] = res
 
     threads = [threading.Thread(target=worker, args=(ep, plan_requests(cs, cache, ep, now)), daemon=True)
@@ -252,8 +256,10 @@ def fill_from_entsoe(cfg: Config, data: SourceData, now: datetime, token: str,
             and ((last := _latest(data.ec_gen.get(z.code))) is None or last < gap_before)]
     used = any(en.parallel(zone_job, gaps))
 
-    eic = {z.code: z.entsoe for z in cfg.zones}
-    pairs: set[tuple[str, str]] = set()
+    # Grenzen aus der Konfiguration, damit A11 auch ohne jede Energy-Charts-Antwort abgefragt wird
+    edges = all_edges(cfg, {s.country: s for s in cfg.bidding if s.country in skip})
+    eic = set(cfg.zone_codes)
+    pairs = {e for e in edges if eic.issuperset(e)}
     for zone, neigh in data.ec_flows.items():
         for other in neigh:
             # Gebotszonen-Grenzen (nach apply_split) hat fetch_split bereits per A11 abgefragt
@@ -269,15 +275,23 @@ def fill_from_entsoe(cfg: Config, data: SourceData, now: datetime, token: str,
         return latest_ec is None or latest_ec < gap_before
 
     def flow_job(p: tuple[str, str]) -> Series:
+        # Land-Land: Länder-EIC (DE und LU liegen in derselben Gebotszone DE-LU)
+        a, b = (cfg.zone(c).entsoe if eic.issuperset(p) else border_eic(c, cfg) for c in p)
+        if a is None or b is None:
+            return {}
         try:
-            return client.net_flow(eic[p[0]], eic[p[1]], start, now, step, budget)
+            return client.net_flow(a, b, start, now, step, budget)
         except en.EntsoeParseError as exc:
             log.error("ENTSO-E Fluss %s-%s: %s", *p, exc)
             return {}
 
     stale = [p for p in sorted(pairs) if stale_pair(p)]
-    for p, net in zip(stale, en.parallel(flow_job, stale), strict=True):
-        if net:
+    # A11 gibt es nur je Gebotszone: DE-DK ist z. B. die Summe aus DE-DK1 und DE-DK2.
+    parts = {p: edges.get(p, [p]) for p in stale}
+    todo = sorted({(a, b) if a < b else (b, a) for ps in parts.values() for a, b in ps})
+    raw = dict(zip(todo, en.parallel(flow_job, todo), strict=True))
+    for p in stale:
+        if net := sum_parts(parts[p], raw):
             data.en_flows[p] = net
             used = True
     log.info("ENTSO-E: %d Anfragen, genutzt=%s", client.http.request_count, used)
@@ -297,11 +311,12 @@ def tracing_config(cfg: Config) -> TracingConfig:
 
 
 def compute(cfg: Config, data: SourceData, steps: list[datetime], last_known: dict[str, float],
-            zones: list[str] | None = None) -> dict[datetime, dict[str, ZoneResult]]:
+            zones: list[str] | None = None,
+            borders: Iterable[tuple[str, str]] = ()) -> dict[datetime, dict[str, ZoneResult]]:
     """Flow-Tracing für alle Zeitschritte (chronologisch, damit unbekannte Zonen den jeweils
     letzten bekannten Wert erhalten)."""
     asm = Assembler(data, zones or cfg.zone_codes, timedelta(hours=cfg.max_stale_hours), cfg.min_tech_coverage,
-                    cfg.significant_share)
+                    cfg.significant_share, borders, cfg.min_flow_coverage)
     tcfg = tracing_config(cfg)
     known = dict(last_known)
     out: dict[datetime, dict[str, ZoneResult]] = {}
@@ -404,7 +419,7 @@ def run(cfg: Config, out_dir: Path, previous: PreviousState, now: datetime | Non
 
     window_start = now - timedelta(hours=cfg.fetch_window_hours)
     steps = [window_start + i * step for i in range(int((now - window_start) / step) + 1)]
-    results = compute(cfg, data, steps, last_known, run_zones)
+    results = compute(cfg, data, steps, last_known, run_zones, all_edges(cfg, split))
     aggregate_countries(results, split, cfg.significant_share)
     per_zone: dict[str, dict[datetime, ZoneResult]] = {z: {} for z in catalog}
     for t, rs in results.items():

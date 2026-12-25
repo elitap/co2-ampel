@@ -58,7 +58,7 @@ neue Antwort ersetzt außerdem ihr ganzes Zeitfenster im Cache, damit Revisionen
 - ENTSO-E wird nur abgefragt, wenn `ENTSOE_API_TOKEN` gesetzt ist, und nur für Lücken:
   - **A75** für Zonen, deren Energy-Charts-Erzeugung fehlt oder älter als 3 h ist.
   - **A69/A71** nur, wenn auch A75 nichts Aktuelles liefert.
-  - **A11** nur für Grenzen ohne aktuelle Energy-Charts-Flüsse.
+  - **A11** nur für Grenzen ohne aktuelle Energy-Charts-Flüsse (Grenzliste siehe D6).
 - Ich parse das XML selbst mit `defusedxml` statt mit `entsoe-py`. Das ist kleiner (keine pandas-Abhängigkeit)
   und schützt vor XXE und Entity-Expansion. Namensräume werden ignoriert, curveType A01 und A03 werden
   unterstützt, „keine Daten“-Acknowledgements gelten als leer.
@@ -66,6 +66,22 @@ neue Antwort ersetzt außerdem ihr ganzes Zeitfenster im Cache, damit Revisionen
   Ein Live-Test (`test_live_actual_generation_at`) läuft automatisch, sobald ein Token in der Umgebung ist.
 - Das Token wird nie geloggt. Logzeilen nutzen eine URL ohne Token, und das DEBUG-Logging von urllib3 ist
   abgeschaltet.
+
+### D6 – Grenzen stehen in der Konfiguration
+Am 23.12.2026 ab ca. 23 UTC fiel Energy-Charts über einen Tag aus (HTTP 503). ENTSO-E ersetzte nur die Erzeugung:
+Welche Grenzen per A11 abgefragt werden, leitete der Code aus den Energy-Charts-Flüssen im Cache ab, und der war
+nach 11 h leer. Ohne Importe war die Verbrauchs- gleich der Produktionsintensität (AT ~90 statt ~215 g/kWh),
+trotzdem galten die Werte als `measured`. Seitdem gilt:
+
+- **Grenzliste**: `borders` in `zones.yaml`, dazu die Grenzen aus `bidding_zones.yaml`. A11 wird für jede dieser
+  Grenzen abgefragt, deren Energy-Charts-Daten fehlen oder älter als 1 h sind.
+- **Länder mit mehreren Gebotszonen**, die gerade nicht aufgeteilt sind (z. B. DK): Der Fluss ist die Summe der
+  Teilgrenzen (DE–DK1 + DE–DK2), denn A11 gibt es nur je Gebotszone.
+- **Qualität**: Haben weniger als 50 % der Grenzen einer Zone Flussdaten (`min_flow_coverage`), ist sie `estimated`.
+  Gute ältere Werte werden damit nicht überschrieben. Grenzen zu externen Regionen zählen mit. IE (nur GB) ist
+  bei einem Ausfall deshalb `estimated`.
+- **Früher Abbruch**: Nach 3 Fehlschlägen in Folge je Endpunkt (`max_consecutive_failures`) werden die übrigen
+  Länder in diesem Lauf übersprungen.
 
 ## Methodik
 

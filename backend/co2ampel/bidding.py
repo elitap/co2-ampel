@@ -13,7 +13,7 @@ Ablauf je Lauf:
 from __future__ import annotations
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime, timedelta
 
 from .config import Config, SplitCountry, Zone
@@ -45,8 +45,13 @@ def edge_parts(cfg: Config, split: Mapping[str, SplitCountry]) -> dict[Edge, lis
     Bei nicht aufgeteilten Nachbarn bleibt die Gebotszone erhalten (z. B. SE-SE3 -> DK über SE-SE3/DK-DK1),
     denn ENTSO-E liefert A11 nur je Gebotszone, nicht für Länder mit mehreren Gebotszonen.
     """
+    return _edge_parts(cfg, split, split.values())
+
+
+def _edge_parts(cfg: Config, split: Mapping[str, SplitCountry],
+                countries: Iterable[SplitCountry]) -> dict[Edge, list[Edge]]:
     parts: dict[Edge, set[Edge]] = {}
-    for s in split.values():
+    for s in countries:
         for a, b in (*s.internal, *s.external):
             ra, rb = _resolve(a, cfg, split), _resolve(b, cfg, split)
             if ra == rb:
@@ -54,6 +59,22 @@ def edge_parts(cfg: Config, split: Mapping[str, SplitCountry]) -> dict[Edge, lis
             edge, part = ((ra, rb), (a, b)) if ra < rb else ((rb, ra), (b, a))
             parts.setdefault(edge, set()).add(part)
     return {e: sorted(p) for e, p in parts.items()}
+
+
+def all_edges(cfg: Config, split: Mapping[str, SplitCountry]) -> dict[Edge, list[Edge]]:
+    """Alle konfigurierten Grenzen des Laufs -> Teilgrenzen für A11 (unabhängig von Energy-Charts)."""
+    out = {e: [e] for e in cfg.borders}
+    out.update(_edge_parts(cfg, split, cfg.bidding))
+    return out
+
+
+def sum_parts(parts: list[Edge], raw: Mapping[Edge, Series]) -> Series:
+    """Netto-Fluss einer Grenze aus ihren Teilgrenzen (raw: sortiert); leer, wenn eine Teilgrenze fehlt."""
+    if not all(raw.get(_sorted(p)) for p in parts):
+        return {}  # unvollständig: lieber keine Daten als eine Teilsumme
+    # Nur Zeitschritte, zu denen alle Teilgrenzen einen Wert haben
+    steps = set.intersection(*(set(raw[_sorted(p)]) for p in parts))
+    return {t: sum((1.0 if p == _sorted(p) else -1.0) * raw[_sorted(p)][t] for p in parts) for t in steps}
 
 
 def split_edges(cfg: Config, split: Mapping[str, SplitCountry]) -> set[Edge]:
@@ -72,7 +93,7 @@ def _connected(codes: list[str], edges: set[Edge]) -> bool:
     return len(seen) == len(codes)
 
 
-def _eic(code: str, cfg: Config) -> str | None:
+def border_eic(code: str, cfg: Config) -> str | None:
     try:
         z = cfg.zone(code)
     except KeyError:
@@ -100,7 +121,7 @@ def fetch_split(cfg: Config, data: SourceData, now: datetime, token: str,
     raw: dict[Edge, Series] = {}  # sortierte Gebotszonen-Grenze -> Netto-Fluss erste -> zweite Zone
 
     def a11(edge: Edge) -> Series:
-        ea, eb = _eic(edge[0], cfg), _eic(edge[1], cfg)
+        ea, eb = border_eic(edge[0], cfg), border_eic(edge[1], cfg)
         if ea is None or eb is None:
             return {}
         try:
@@ -145,13 +166,9 @@ def fetch_split(cfg: Config, data: SourceData, now: datetime, token: str,
         data.en_gen.update({z: gens[z] for z in s.codes})
     n_ok = 0
     for edge, ps in parts.items():
-        if not all(raw.get(_sorted(p)) for p in ps):
-            continue  # unvollständig: lieber keine Daten als eine Teilsumme
-        net: Series = {}
-        for p in ps:
-            sign = 1.0 if p == _sorted(p) else -1.0
-            for t, v in raw[_sorted(p)].items():
-                net[t] = net.get(t, 0.0) + sign * v
+        net = sum_parts(ps, raw)
+        if not net:
+            continue
         data.en_flows[edge] = net
         n_ok += 1
     log.info("Gebotszonen: aufgeteilt %s, %d ENTSO-E-Anfragen, %d/%d Grenzen mit A11-Daten",
